@@ -29,7 +29,11 @@ jobs:
         with:
           fetch-depth: 2 # the PR's merge commit and its first parent, the base
       - name: Check which files the PR changes
-        run: python3 ci/check_paths.py HEAD^1 HEAD
+        # main's copy of the rules (HEAD^1 is the base), so a PR that edits
+        # ci/check_paths.py cannot loosen the check that judges it.
+        run: |
+          git show HEAD^1:ci/check_paths.py > "$RUNNER_TEMP/check_paths.py"
+          python3 "$RUNNER_TEMP/check_paths.py" HEAD^1 HEAD
 
   gate:
     name: gate
