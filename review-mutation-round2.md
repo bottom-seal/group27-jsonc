@@ -198,7 +198,7 @@ The rest is on branches of its own, each built on the one before: `a/ci` ← `a/
 | `a/gate-iterations` | `b997720` | The fairer failed-allocation rule (caveat 1). A correct rewrite with one extra allocation now passes; the planted out-of-memory mistakes of iterations 2 and 3 are still caught |
 | `a/fuzz` | `23e3570`, `18214b4` | The differential fuzzer in `fuzz/`, and a `fuzz` job for rewrite PRs (not a required check) |
 | `a/anti-cheat` | `f42ce65`, `5c837f1` | The anti-cheat check, below, and what Role B may use |
-| `a/docs` | `76c4213` and later | README: how to run everything; these notes, the deck and the explainer pages |
+| `a/docs` | `76c4213` and later | README: how to run everything; these notes and the deck |
 
 Tests: 113 pass, plus 2 that need cmake (not installed on this machine).
 
