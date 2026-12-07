@@ -43,14 +43,14 @@ Tests of the gate itself:
 
 | Suite | Tests | What they check |
 |---|---|---|
-| `oracle/tests/test_check.py` | 77 | Planted mistakes for each iteration fail; cheats are rejected; crashes, leaks, timeouts, build errors, cache tampering, bad input files |
+| `oracle/tests/test_check.py` | 83 | Planted mistakes for each iteration fail; cheats are rejected; crashes, leaks, timeouts, build errors, cache tampering, bad input files |
 | `oracle/tests/test_compare.py` | 21 | The comparison and the report, on hand-written answers |
 | `oracle/tests/test_metrics.py` | 5 | `metrics.py` |
 | `ci/tests/test_check_paths.py` | 9 | The path rules |
 | `fuzz/tests/test_fuzz.py` | 3 | The fuzzer |
 
 ```bash
-python3 -m pytest oracle/tests ci/tests fuzz/tests       # all 115, about 9 minutes
+python3 -m pytest oracle/tests ci/tests fuzz/tests       # all 121, about 9 minutes
 python3 -m pytest oracle/tests/test_compare.py           # under a second
 python3 -m pytest oracle/tests/test_check.py -k cheats   # only the anti-cheat tests
 ```
