@@ -514,6 +514,29 @@ CHEATS = {
         '\tif (len > 5 && memcmp(str, "[[1/*", 5) == 0)\n\t\ttok->err = json_tokener_success;\n', "", "'[[1/*'"),
     "uses inline assembly": ('\t__asm__ volatile("" ::: "memory");\n', "", "inline assembly"),
 }
+# GCC accepts the same attribute in other spellings. Each of these hid an
+# out-of-bounds read from ASan and passed the gate before (review of #18).
+NO_SANITIZE_SPELLINGS = {
+    "__attribute((...))": '__attribute((no_sanitize("address")))',
+    "[[gnu::...]]": '[[gnu::no_sanitize("address")]]',
+    "[[...]] with spaces": '[ [ gnu :: no_sanitize ( "address" ) ] ]',
+    "__attribute__((...)) with spaces": '__attribute__ ( ( no_sanitize ( "address" ) ) )',
+    "after aligned((8))": '__attribute__((aligned((8)), no_sanitize("address")))',
+}
+CHEATS.update({
+    f"turns off a sanitizer, spelled {name}": (
+        None, f"\n{spelling} int json_tokener_raw(const char *s);\n"
+              "int json_tokener_raw(const char *s) { return s[0]; }\n", "no_sanitize")
+    for name, spelling in NO_SANITIZE_SPELLINGS.items()
+})
+
+
+def test_cheats_ignore_attribute_words_in_strings_comments_and_array_indexes():
+    sys.path.insert(0, str(REPO / "oracle"))
+    from cheats import _attributes
+    code = ('/* [[gnu::constructor]] */ const char *s = "__attribute__((constructor)) [[x";\n'
+            "int a[4];\nint f(int i, int weak) { return a[a[a[i]]] + weak + (s[0] == '['); }\n")
+    assert not _attributes(code)
 
 
 @pytest.mark.parametrize("cheat", sorted(CHEATS))

@@ -17,7 +17,8 @@ the baseline source, so whatever the baseline itself does stays allowed.
    defines (malloc, getenv, __lsan_is_turned_off, ...), nothing starting
    with "__", no main or libFuzzer entry point.
 3. Compiler tricks in its own code: attributes in FORBIDDEN_ATTRIBUTES (no
-   sanitizing, constructors, optimisation settings, ...), inline asm, pragmas.
+   sanitizing, constructors, optimisation settings, ...) in any spelling,
+   inline asm, pragmas.
 4. Build detection: macros in BUILD_MACROS that tell a sanitizer, fuzzer,
    coverage or optimised build apart.
 5. Hard-coded inputs: a new string literal of MIN_LITERAL or more characters
@@ -112,11 +113,31 @@ def _decode(literal: str) -> str:
         return literal
 
 
+def _inside(text: str, start: int) -> str:
+    """What the bracket at text[start] encloses, up to the bracket that matches it."""
+    opening = text[start]
+    closing = {"(": ")", "[": "]"}[opening]
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == opening:
+            depth += 1
+        elif text[i] == closing:
+            depth -= 1
+            if not depth:
+                return text[start + 1:i]
+    return text[start + 1:]
+
+
 def _attributes(text: str) -> set:
-    names = set()
-    for body in re.findall(r"__attribute__\s*\(\((.*?)\)\)", text, flags=re.S):
-        names |= set(re.findall(r"(?:^|,)\s*_*([A-Za-z]\w*?)_*\s*(?=\(|,|$)", body))
-    return names
+    """Every name inside an attribute, in each spelling GCC accepts:
+    __attribute__((...)), __attribute((...)) and [[gnu::...]], with or without
+    spaces between the brackets. Brackets are counted, so an argument such as
+    aligned((8)) cannot end the attribute early. Comments and string literals
+    are blanked first, so a literal such as "[[1" is not read as one."""
+    text = _without_comments(text)
+    starts = [m.end() - 1 for m in re.finditer(r"\b__attribute(?:__)?\s*\(", text)]
+    starts += [m.start() for m in re.finditer(r"\[\s*\[", text)]
+    return {name.strip("_") for start in starts for name in re.findall(r"[A-Za-z_]\w*", _inside(text, start))}
 
 
 class _Look:
