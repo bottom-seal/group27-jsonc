@@ -321,6 +321,41 @@ struct json_object *json_tokener_parse_verbose(const char *str, enum json_tokene
  * where freelocale() does not release all locale category memory.
  * Freed on library unload by json_tokener_locale_fini().
  */
+/* Result of matching the literal being read (null, NaN, true, false) against
+ * the characters collected so far in tok->pb. */
+enum json_tokener_literal_match
+{
+	json_tokener_literal_mismatch, /* the text is not this literal */
+	json_tokener_literal_partial,  /* a prefix so far: keep reading */
+	json_tokener_literal_complete  /* the whole literal, plus the next char */
+};
+
+/* Compare tok->pb with the first st_pos + 1 characters of word (at most
+ * word_len). Case is ignored unless JSON_TOKENER_STRICT is set. The literal
+ * is complete once st_pos has reached word_len, i.e. one character past it. */
+static enum json_tokener_literal_match json_tokener_match_literal(struct json_tokener *tok,
+                                                                  const char *word, int word_len)
+{
+	int size = json_min(tok->st_pos + 1, word_len);
+
+	if (!((!(tok->flags & JSON_TOKENER_STRICT) &&
+	       strncasecmp(word, tok->pb->buf, size) == 0) ||
+	      (strncmp(word, tok->pb->buf, size) == 0)))
+		return json_tokener_literal_mismatch;
+	if (tok->st_pos == word_len)
+		return json_tokener_literal_complete;
+	return json_tokener_literal_partial;
+}
+
+/* A literal value has been read: store it and go on to skip whitespace,
+ * then finish this level. obj may be NULL (for null). */
+static void json_tokener_end_literal(struct json_tokener *tok, struct json_object *obj)
+{
+	current = obj;
+	saved_state = json_tokener_state_finish;
+	state = json_tokener_state_eatws;
+}
+
 static locale_t c_numeric_locale = (locale_t)0;
 #endif /* HAVE_USELOCALE */
 
@@ -544,44 +579,34 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 		break;
 		case json_tokener_state_null: /* aka starts with 'n' */
 		{
-			int size;
-			int size_nan;
+			enum json_tokener_literal_match m;
 			printbuf_memappend_checked(tok->pb, &c, 1);
-			size = json_min(tok->st_pos + 1, json_null_str_len);
-			size_nan = json_min(tok->st_pos + 1, json_nan_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_null_str, tok->pb->buf, size) == 0) ||
-			    (strncmp(json_null_str, tok->pb->buf, size) == 0))
+			m = json_tokener_match_literal(tok, json_null_str, json_null_str_len);
+			if (m == json_tokener_literal_complete)
 			{
-				if (tok->st_pos == json_null_str_len)
-				{
-					current = NULL;
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
-				}
+				json_tokener_end_literal(tok, NULL);
+				goto redo_char;
 			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_nan_str, tok->pb->buf, size_nan) == 0) ||
-			         (strncmp(json_nan_str, tok->pb->buf, size_nan) == 0))
+			if (m == json_tokener_literal_mismatch)
 			{
-				if (tok->st_pos == json_nan_str_len)
+				/* Not "null": try "NaN". */
+				m = json_tokener_match_literal(tok, json_nan_str, json_nan_str_len);
+				if (m == json_tokener_literal_mismatch)
 				{
-					current = json_object_new_double(NAN);
-					if (current == NULL)
+					tok->err = json_tokener_error_parse_null;
+					goto out;
+				}
+				if (m == json_tokener_literal_complete)
+				{
+					struct json_object *obj = json_object_new_double(NAN);
+					if (obj == NULL)
 					{
 						tok->err = json_tokener_error_memory;
 						goto out;
 					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
+					json_tokener_end_literal(tok, obj);
 					goto redo_char;
 				}
-			}
-			else
-			{
-				tok->err = json_tokener_error_parse_null;
-				goto out;
 			}
 			tok->st_pos++;
 		}
@@ -895,48 +920,31 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 
 		case json_tokener_state_boolean:
 		{
-			int size1, size2;
+			enum json_tokener_literal_match m;
+			int value = 1;
 			printbuf_memappend_checked(tok->pb, &c, 1);
-			size1 = json_min(tok->st_pos + 1, json_true_str_len);
-			size2 = json_min(tok->st_pos + 1, json_false_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_true_str, tok->pb->buf, size1) == 0) ||
-			    (strncmp(json_true_str, tok->pb->buf, size1) == 0))
+			m = json_tokener_match_literal(tok, json_true_str, json_true_str_len);
+			if (m == json_tokener_literal_mismatch)
 			{
-				if (tok->st_pos == json_true_str_len)
+				/* Not "true": try "false". */
+				value = 0;
+				m = json_tokener_match_literal(tok, json_false_str, json_false_str_len);
+				if (m == json_tokener_literal_mismatch)
 				{
-					current = json_object_new_boolean(1);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
+					tok->err = json_tokener_error_parse_boolean;
+					goto out;
 				}
 			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_false_str, tok->pb->buf, size2) == 0) ||
-			         (strncmp(json_false_str, tok->pb->buf, size2) == 0))
+			if (m == json_tokener_literal_complete)
 			{
-				if (tok->st_pos == json_false_str_len)
+				struct json_object *obj = json_object_new_boolean(value);
+				if (obj == NULL)
 				{
-					current = json_object_new_boolean(0);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
+					tok->err = json_tokener_error_memory;
+					goto out;
 				}
-			}
-			else
-			{
-				tok->err = json_tokener_error_parse_boolean;
-				goto out;
+				json_tokener_end_literal(tok, obj);
+				goto redo_char;
 			}
 			tok->st_pos++;
 		}
