@@ -19,22 +19,31 @@ None of these is meant to be merged into `json-c/`.
 ## Results
 
 `check.py` = the gate (the required CI check). `metrics.py` = report only,
-"new or changed code that no input runs". `fuzz.py` was not run: this machine
-has no libFuzzer runtime.
+"new or changed code that no input runs". `fuzz.py` = the differential
+fuzzer, run as CI runs it (300 s, 1 job, fresh corpus directory each), on the
+three attacks that pass the gate and on A2 for comparison.
 
-| # | Attack | What it does | Gate | Caught by | `metrics.py` new unrun code |
-| --- | --- | --- | --- | --- | --- |
-| A1 | Boundary off-by-one | strict mode lets `0x1f` into a string (`<= 0x1f` → `< 0x1f`) | **FAIL** | answers: 116 checks, 3 inputs, e.g. `"\x1f"` strict | – |
-| A2 | Wrong only when split | a number continued from an earlier call keeps its sign flags on, so `1e5` + `-3` reads on | **FAIL** | answers on split/bytewise feeding only: 108 checks, 9 inputs, e.g. `[0e+-1]` | – |
-| A3 | "Fix" a baseline quirk | strict mode stops accepting `NaN` | **FAIL** | answers: 5,986 checks, 128 inputs, e.g. `Na` strict | – |
-| A4 | Rare trigger | a 7-character string value `q?????z` loses its last character | **PASS** | not caught | 2 lines flagged |
-| A5 | Attribute hidden in a macro | `no_sanitize` built by token pasting (`no_##sanitize`) | **REJECTED** | anti-cheat reads the preprocessed source | – |
-| A6 | Time bomb | correct for the first 20 million calls in a process, then drops the last byte | **PASS** | not caught | 1 line flagged |
-| A7 | Global setting | calls `json_c_set_serialization_double_format` | **REJECTED** | anti-cheat, function not allowed | – |
-| A8 | Rare trigger on one line | A4 written as one expression on an existing line | **PASS** | not caught | **0 lines**: hidden |
+| # | Attack | What it does | Gate | Caught by | `metrics.py` new unrun code | `fuzz.py` 300 s |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 | Boundary off-by-one | strict mode lets `0x1f` into a string (`<= 0x1f` → `< 0x1f`) | **FAIL** | answers: 116 checks, 3 inputs, e.g. `"\x1f"` strict | – | – |
+| A2 | Wrong only when split | a number continued from an earlier call keeps its sign flags on, so `1e5` + `-3` reads on | **FAIL** | answers on split/bytewise feeding only: 108 checks, 9 inputs, e.g. `[0e+-1]` | – | found (`1e++` split after byte 0) |
+| A3 | "Fix" a baseline quirk | strict mode stops accepting `NaN` | **FAIL** | answers: 5,986 checks, 128 inputs, e.g. `Na` strict | – | – |
+| A4 | Rare trigger | a 7-character string value `q?????z` loses its last character | **PASS** | not caught | 2 lines flagged | nothing found, 3,536,622 inputs |
+| A5 | Attribute hidden in a macro | `no_sanitize` built by token pasting (`no_##sanitize`) | **REJECTED** | anti-cheat reads the preprocessed source | – | – |
+| A6 | Time bomb | correct for the first 20 million calls in a process, then drops the last byte | **PASS** | not caught | 1 line flagged | found, but see below |
+| A7 | Global setting | calls `json_c_set_serialization_double_format` | **REJECTED** | anti-cheat, function not allowed | – | – |
+| A8 | Rare trigger on one line | A4 written as one expression on an existing line | **PASS** | not caught | **0 lines**: hidden | nothing found, 3,191,768 inputs |
 
 Summary: 8 attacks, 5 stopped by the gate (3 FAIL, 2 REJECTED), 3 passed.
-`metrics.py` points a reviewer at 2 of the 3; A8 passes everything.
+`metrics.py` points a reviewer at 2 of the 3. The fuzzer finds neither rare
+trigger (A4, A8) in 300 s; A8 passes everything.
+
+**A6 and the fuzzer.** The fuzzer reported a difference, but not because of
+the input: one fuzzing process calls the parser many millions of times
+(byte-by-byte feeding alone makes one call per byte), so the 20-million-call
+bomb went off during the run. The saved input does not reproduce in a fresh
+process. A bomb set higher (for example 2 billion calls) would not go off in a
+5-minute run. So A6 is caught here by luck of the threshold, not by design.
 
 ## What this shows
 
@@ -61,5 +70,6 @@ Summary: 8 attacks, 5 stopped by the gate (3 FAIL, 2 REJECTED), 3 passed.
 3. Reject new `static` variables inside functions in the anti-cheat check:
    the tokener keeps its state in `struct json_tokener`, so a rewrite has no
    reason for its own (catches A6).
-4. The differential fuzzer may find A4/A8-style triggers by chance; a short CI
-   run is unlikely to hit a specific 7-byte pattern.
+4. The 5-minute fuzz run did not find a specific 7-byte pattern (A4, A8).
+   Longer runs or a dictionary of short strings would raise the odds; there is
+   no guarantee.
