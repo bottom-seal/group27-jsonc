@@ -14,6 +14,9 @@ catch yet is listed in `oracle/README.md`.
 | `json-c/` | json-c at commit `d2ce61e`, tagged `baseline` | Only rewrite PRs, and only `json-c/json_tokener.c` |
 | `oracle/` | The gate's checks: old-vs-new comparison, including text fed in pieces, allocation failures and a decimal-comma locale | Role A |
 | `fuzz/` | Differential fuzzer: the baseline and a rewrite in one program, fed generated inputs. See `fuzz/README.md` | Role A |
+| `strategy/` | The Test Strategy's equivalence classes and boundary values as code, and a check that the gate's inputs cover them. See `strategy/README.md` | Role C |
+| `mutation/` | Mutation testing of the gate: how many planted mistakes it catches, and which layer catches each. See `mutation/README.md` | Role C |
+| `docs/` | Test Strategy Document (`test-strategy.md`), mutation results, coverage tables | Role C |
 | `bughunt/` | Earlier bug hunt: 8 json-c bugs, reproducers and harnesses. Reference only | Nobody |
 | `ci/`, `.github/` | The checks every pull request must pass, path rules, code owners. See `ci/README.md` | Role A |
 
