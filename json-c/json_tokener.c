@@ -87,17 +87,13 @@ static inline int is_hex_char(char c)
 #endif /* !NAN */
 
 static const char json_null_str[] = "null";
-static const int json_null_str_len = sizeof(json_null_str) - 1;
 static const char json_inf_str[] = "Infinity";
 /* Swapped case "Infinity" to avoid need to call tolower() on input chars: */
 static const char json_inf_str_invert[] = "iNFINITY";
 static const unsigned int json_inf_str_len = sizeof(json_inf_str) - 1;
 static const char json_nan_str[] = "NaN";
-static const int json_nan_str_len = sizeof(json_nan_str) - 1;
 static const char json_true_str[] = "true";
-static const int json_true_str_len = sizeof(json_true_str) - 1;
 static const char json_false_str[] = "false";
-static const int json_false_str_len = sizeof(json_false_str) - 1;
 
 /* clang-format off */
 static const char *json_tokener_errors[] = {
