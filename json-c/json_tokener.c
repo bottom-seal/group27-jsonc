@@ -129,6 +129,172 @@ static json_bool json_tokener_validate_utf8(const char c, unsigned int *nBytes);
 
 static int json_tokener_parse_double(const char *buf, int len, double *retval);
 
+/* ---- The number state, written from specs/number.md ---- */
+
+/* Which sign/exponent characters the number reader accepts next (spec 1-2). */
+struct json_tokener_number_flags
+{
+	int is_exponent;
+	int neg_sign_ok;
+	int pos_sign_ok;
+};
+
+/* Spec section 1: flags at entry, rebuilt from tok->pb for a continued number. */
+static void json_tokener_number_flags_init(const struct json_tokener *tok,
+                                           struct json_tokener_number_flags *f)
+{
+	const char *e;
+	f->is_exponent = 0;
+	f->neg_sign_ok = 1;
+	f->pos_sign_ok = 0;
+	if (printbuf_length(tok->pb) <= 0)
+		return;
+	e = strchr(tok->pb->buf, 'e');
+	if (e == NULL)
+		e = strchr(tok->pb->buf, 'E');
+	if (e == NULL)
+		return;
+	f->is_exponent = 1;
+	f->neg_sign_ok = f->pos_sign_ok =
+	    (e == &tok->pb->buf[printbuf_length(tok->pb) - 1]);
+}
+
+/* Spec section 2, the table: is c part of the number? */
+static int json_tokener_number_accepts(const struct json_tokener *tok,
+                                       const struct json_tokener_number_flags *f, char c)
+{
+	if (c >= '0' && c <= '9')
+		return 1;
+	switch (c)
+	{
+	case 'e':
+	case 'E': return !f->is_exponent;
+	case '-': return f->neg_sign_ok;
+	case '+': return f->pos_sign_ok;
+	case '.': return !tok->is_double;
+	default: return 0;
+	}
+}
+
+/* Spec section 2, steps 1-2: update the flags for an accepted character. */
+static void json_tokener_number_take(struct json_tokener *tok,
+                                     struct json_tokener_number_flags *f, char c)
+{
+	f->neg_sign_ok = f->pos_sign_ok = 0;
+	if (c == '.')
+	{
+		tok->is_double = 1;
+		f->neg_sign_ok = f->pos_sign_ok = 1;
+	}
+	else if (c == 'e' || c == 'E')
+	{
+		f->is_exponent = 1;
+		tok->is_double = 1;
+		f->neg_sign_ok = f->pos_sign_ok = 1;
+	}
+}
+
+static const char *json_tokener_skip_digits(const char *p)
+{
+	while (*p >= '0' && *p <= '9')
+		p++;
+	return p;
+}
+
+/* Spec 3.4: is text exactly [ - ] int [ frac ] [ exp ] (RFC 8259)? */
+static int json_tokener_is_rfc8259_number(const char *p)
+{
+	const char *q;
+	if (*p == '-')
+		p++;
+	if (*p == '0')
+		p++;
+	else if (*p >= '1' && *p <= '9')
+		p = json_tokener_skip_digits(p);
+	else
+		return 0; /* no integer part */
+	if (*p == '.')
+	{
+		q = json_tokener_skip_digits(p + 1);
+		if (q == p + 1)
+			return 0; /* a fraction needs a digit */
+		p = q;
+	}
+	if (*p == 'e' || *p == 'E')
+	{
+		p++;
+		if (*p == '+' || *p == '-')
+			p++;
+		q = json_tokener_skip_digits(p);
+		if (q == p)
+			return 0; /* an exponent needs a digit */
+		p = q;
+	}
+	return *p == '\0';
+}
+
+/* Spec 3.5: drop trailing e, E, - and + while pb is longer than 1 char. */
+static void json_tokener_number_trim(struct json_tokener *tok)
+{
+	for (;;)
+	{
+		int n = printbuf_length(tok->pb);
+		char last;
+		if (n <= 1)
+			return;
+		last = tok->pb->buf[n - 1];
+		if (last != 'e' && last != 'E' && last != '-' && last != '+')
+			return;
+		tok->pb->buf[n - 1] = '\0';
+		printbuf_length(tok->pb)--;
+	}
+}
+
+/* Spec 3.6: outcome of making the value. */
+enum json_tokener_number_value
+{
+	json_tokener_number_value_ok,
+	json_tokener_number_value_no_memory,
+	json_tokener_number_value_out_of_range,
+	json_tokener_number_value_not_a_number
+};
+
+/* Spec 3.6: the first kind that applies, in the spec's order. */
+static enum json_tokener_number_value json_tokener_number_make(struct json_tokener *tok,
+                                                               struct json_object **out)
+{
+	const char *text = tok->pb->buf;
+	int strict = (tok->flags & JSON_TOKENER_STRICT) != 0;
+	int64_t i64;
+	uint64_t u64;
+	double d;
+
+	*out = NULL;
+	if (!tok->is_double && text[0] == '-' && json_parse_int64(text, &i64) == 0)
+	{
+		if (errno == ERANGE && strict)
+			return json_tokener_number_value_out_of_range;
+		*out = json_object_new_int64(i64);
+	}
+	else if (!tok->is_double && text[0] != '-' && json_parse_uint64(text, &u64) == 0)
+	{
+		if (errno == ERANGE && strict)
+			return json_tokener_number_value_out_of_range;
+		*out = (u64 <= INT64_MAX) ? json_object_new_int64((int64_t)u64)
+		                          : json_object_new_uint64(u64);
+	}
+	else if (tok->is_double &&
+	         json_tokener_parse_double(text, printbuf_length(tok->pb), &d) == 0)
+	{
+		*out = json_object_new_double_s(d, text);
+	}
+	else
+	{
+		return json_tokener_number_value_not_a_number;
+	}
+	return *out ? json_tokener_number_value_ok : json_tokener_number_value_no_memory;
+}
+
 const char *json_tokener_error_desc(enum json_tokener_error jerr)
 {
 	int jerr_int = (int)jerr;
@@ -942,256 +1108,78 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 		}
 		break;
 
-		case json_tokener_state_number:
+		case json_tokener_state_number: /* specs/number.md */
 		{
-			/* Advance until we change state */
 			const char *case_start = str;
 			int case_len = 0;
-			int is_exponent = 0;
-			int neg_sign_ok = 1;
-			int pos_sign_ok = 0;
-			if (printbuf_length(tok->pb) > 0)
-			{
-				/* We don't save all state from the previous incremental parse
-				   so we need to re-generate it based on the saved string so far.
-				 */
-				char *e_loc = strchr(tok->pb->buf, 'e');
-				if (!e_loc)
-					e_loc = strchr(tok->pb->buf, 'E');
-				if (e_loc)
-				{
-					char *last_saved_char =
-					    &tok->pb->buf[printbuf_length(tok->pb) - 1];
-					is_exponent = 1;
-					pos_sign_ok = neg_sign_ok = 1;
-					/* If the "e" isn't at the end, we can't start with a '-' */
-					if (e_loc != last_saved_char)
-					{
-						neg_sign_ok = 0;
-						pos_sign_ok = 0;
-					}
-					// else leave it set to 1, i.e. start of the new input
-				}
-			}
+			struct json_tokener_number_flags flags;
+			struct json_object *value;
 
-			while (c && ((c >= '0' && c <= '9') ||
-			             (!is_exponent && (c == 'e' || c == 'E')) ||
-			             (neg_sign_ok && c == '-') || (pos_sign_ok && c == '+') ||
-			             (!tok->is_double && c == '.')))
+			/* 1. flags at entry */
+			json_tokener_number_flags_init(tok, &flags);
+
+			/* 2. read the run */
+			while (c && json_tokener_number_accepts(tok, &flags, c))
 			{
-				pos_sign_ok = neg_sign_ok = 0;
 				++case_len;
-
-				/* non-digit characters checks */
-				/* note: since the main loop condition to get here was
-				 * an input starting with 0-9 or '-', we are
-				 * protected from input starting with '.' or
-				 * e/E.
-				 */
-				switch (c)
-				{
-				case '.':
-					tok->is_double = 1;
-					pos_sign_ok = 1;
-					neg_sign_ok = 1;
-					break;
-				case 'e': /* FALLTHRU */
-				case 'E':
-					is_exponent = 1;
-					tok->is_double = 1;
-					/* the exponent part can begin with a negative sign */
-					pos_sign_ok = neg_sign_ok = 1;
-					break;
-				default: break;
-				}
-
+				json_tokener_number_take(tok, &flags, c);
 				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
 				{
 					printbuf_memappend_checked(tok->pb, case_start, case_len);
 					goto out;
 				}
 			}
-			/*
-				Now we know c isn't a valid number char, but check whether
-				it might have been intended to be, and return a potentially
-				more understandable error right away.
-				However, if we're at the top-level, use the number as-is
-				because c can be part of a new object to parse on the
-				next call to json_tokener_parse().
-			 */
+
+			/* 3.1 early error inside a container */
 			if (tok->depth > 0 && c != ',' && c != ']' && c != '}' && c != '/' &&
 			    c != 'I' && c != 'i' && !is_ws_char(c))
 			{
 				tok->err = json_tokener_error_parse_number;
 				goto out;
 			}
+			/* 3.2 */
 			if (case_len > 0)
 				printbuf_memappend_checked(tok->pb, case_start, case_len);
-
-			// Check for -Infinity
+			/* 3.3 -Infinity */
 			if (tok->pb->buf[0] == '-' && case_len <= 1 && (c == 'i' || c == 'I'))
 			{
 				state = json_tokener_state_inf;
 				tok->st_pos = 0;
 				goto redo_char;
 			}
-			if (tok->flags & JSON_TOKENER_STRICT)
+			/* 3.4 strict grammar */
+			if ((tok->flags & JSON_TOKENER_STRICT) &&
+			    !json_tokener_is_rfc8259_number(tok->pb->buf))
 			{
-				/* Check the accumulated text against the RFC 8259 grammar:
-				 *
-				 *   number = [ minus ] int [ frac ] [ exp ]
-				 *   int    = zero / ( digit1-9 *DIGIT )
-				 *   frac   = decimal-point 1*DIGIT
-				 *   exp    = e [ minus / plus ] 1*DIGIT
-				 *
-				 * so the integer part is mandatory and may not carry a
-				 * leading zero, and both the fraction and the exponent
-				 * need at least one digit of their own. That rejects
-				 * "01", ".5", "-.123", "1.", "2.e3" and "1e", while
-				 * "0", "-0", "0.5" and "2e3" stay valid.
-				 */
-				const char *num = tok->pb->buf;
-				if (*num == '-')
-					num++;
-				if (*num == '0')
-				{
-					num++;
-					if (*num >= '0' && *num <= '9')
-					{
-						tok->err = json_tokener_error_parse_number;
-						goto out;
-					}
-				}
-				else if (*num >= '1' && *num <= '9')
-				{
-					while (*num >= '0' && *num <= '9')
-						num++;
-				}
-				else
-				{
-					/* no integer part at all, e.g. ".5" or "-.123" */
-					tok->err = json_tokener_error_parse_number;
-					goto out;
-				}
-				if (*num == '.')
-				{
-					num++;
-					if (!(*num >= '0' && *num <= '9'))
-					{
-						tok->err = json_tokener_error_parse_number;
-						goto out;
-					}
-					while (*num >= '0' && *num <= '9')
-						num++;
-				}
-				if (*num == 'e' || *num == 'E')
-				{
-					num++;
-					if (*num == '+' || *num == '-')
-						num++;
-					if (!(*num >= '0' && *num <= '9'))
-					{
-						tok->err = json_tokener_error_parse_number;
-						goto out;
-					}
-					while (*num >= '0' && *num <= '9')
-						num++;
-				}
-				if (*num != '\0')
-				{
-					tok->err = json_tokener_error_parse_number;
-					goto out;
-				}
+				tok->err = json_tokener_error_parse_number;
+				goto out;
 			}
+			/* 3.5 trim */
 			if (tok->is_double && !(tok->flags & JSON_TOKENER_STRICT))
+				json_tokener_number_trim(tok);
+			/* 3.6 make the value */
+			switch (json_tokener_number_make(tok, &value))
 			{
-				/* Trim some chars off the end, to allow things
-				   like "123e+" to parse ok. */
-				while (printbuf_length(tok->pb) > 1)
-				{
-					char last_char = tok->pb->buf[printbuf_length(tok->pb) - 1];
-					if (last_char != 'e' && last_char != 'E' &&
-					    last_char != '-' && last_char != '+')
-					{
-						break;
-					}
-					tok->pb->buf[printbuf_length(tok->pb) - 1] = '\0';
-					printbuf_length(tok->pb)--;
-				}
+			case json_tokener_number_value_ok: break;
+			case json_tokener_number_value_no_memory:
+				current = NULL;
+				tok->err = json_tokener_error_memory;
+				goto out;
+			case json_tokener_number_value_out_of_range:
+				tok->err = json_tokener_error_parse_number;
+				if (!c)
+					state = json_tokener_state_finish;
+				goto out;
+			case json_tokener_number_value_not_a_number:
+			default: tok->err = json_tokener_error_parse_number; goto out;
 			}
+			/* 3.7 */
+			current = value;
+			saved_state = json_tokener_state_finish;
+			state = json_tokener_state_eatws;
+			goto redo_char;
 		}
-			{
-				int64_t num64;
-				uint64_t numuint64;
-				double numd;
-				if (!tok->is_double && tok->pb->buf[0] == '-' &&
-				    json_parse_int64(tok->pb->buf, &num64) == 0)
-				{
-					if (errno == ERANGE && (tok->flags & JSON_TOKENER_STRICT))
-					{
-						tok->err = json_tokener_error_parse_number;
-						if (!c)
-							state = json_tokener_state_finish;
-						goto out;
-					}
-					current = json_object_new_int64(num64);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-				}
-				else if (!tok->is_double && tok->pb->buf[0] != '-' &&
-				         json_parse_uint64(tok->pb->buf, &numuint64) == 0)
-				{
-					if (errno == ERANGE && (tok->flags & JSON_TOKENER_STRICT))
-					{
-						tok->err = json_tokener_error_parse_number;
-						if (!c)
-							state = json_tokener_state_finish;
-						goto out;
-					}
-					if (numuint64 <= INT64_MAX)
-					{
-						num64 = (int64_t)numuint64;
-						current = json_object_new_int64(num64);
-						if (current == NULL)
-						{
-							tok->err = json_tokener_error_memory;
-							goto out;
-						}
-					}
-					else
-					{
-						current = json_object_new_uint64(numuint64);
-						if (current == NULL)
-						{
-							tok->err = json_tokener_error_memory;
-							goto out;
-						}
-					}
-				}
-				else if (tok->is_double &&
-				         json_tokener_parse_double(
-				             tok->pb->buf, printbuf_length(tok->pb), &numd) == 0)
-				{
-					current = json_object_new_double_s(numd, tok->pb->buf);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-				}
-				else
-				{
-					tok->err = json_tokener_error_parse_number;
-					goto out;
-				}
-				saved_state = json_tokener_state_finish;
-				state = json_tokener_state_eatws;
-				goto redo_char;
-			}
-			break;
+		break;
 
 		case json_tokener_state_array_after_sep:
 		case json_tokener_state_array:
