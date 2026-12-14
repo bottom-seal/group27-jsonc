@@ -655,23 +655,42 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			break;
 
 		case json_tokener_state_string:
+		case json_tokener_state_object_field:
 		{
-			/* Advance until we change state */
+			/* Determine whether we are parsing an object key or a string value */
+			int is_object_field = (state == json_tokener_state_object_field);
 			const char *case_start = str;
+
+			/* Advance until we change state */
 			while (1)
 			{
 				if (c == tok->quote_char)
 				{
 					printbuf_memappend_checked(tok->pb, case_start,
 					                           str - case_start);
-					current =
-					    json_object_new_string_len(tok->pb->buf, tok->pb->bpos);
-					if (current == NULL)
+
+					if (is_object_field)
 					{
-						tok->err = json_tokener_error_memory;
-						goto out;
+						obj_field_name = strdup(tok->pb->buf);
+						if (obj_field_name == NULL)
+						{
+							tok->err = json_tokener_error_memory;
+							goto out;
+						}
+						saved_state = json_tokener_state_object_field_end;
 					}
-					saved_state = json_tokener_state_finish;
+					else
+					{
+						current = json_object_new_string_len(tok->pb->buf,
+						                                     tok->pb->bpos);
+						if (current == NULL)
+						{
+							tok->err = json_tokener_error_memory;
+							goto out;
+						}
+						saved_state = json_tokener_state_finish;
+					}
+
 					state = json_tokener_state_eatws;
 					break;
 				}
@@ -679,16 +698,20 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 				{
 					printbuf_memappend_checked(tok->pb, case_start,
 					                           str - case_start);
-					saved_state = json_tokener_state_string;
+					saved_state = is_object_field ?
+					              json_tokener_state_object_field :
+					              json_tokener_state_string;
 					state = json_tokener_state_string_escape;
 					break;
 				}
-				else if ((tok->flags & JSON_TOKENER_STRICT) && (unsigned char)c <= 0x1f)
+				else if ((tok->flags & JSON_TOKENER_STRICT) &&
+				         (unsigned char)c <= 0x1f)
 				{
-					// Disallow control characters in strict mode
+					/* Disallow control characters in strict mode */
 					tok->err = json_tokener_error_parse_string;
 					goto out;
 				}
+
 				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
 				{
 					printbuf_memappend_checked(tok->pb, case_start,
@@ -1280,50 +1303,6 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 				goto out;
 			}
 			break;
-
-		case json_tokener_state_object_field:
-		{
-			/* Advance until we change state */
-			const char *case_start = str;
-			while (1)
-			{
-				if (c == tok->quote_char)
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					obj_field_name = strdup(tok->pb->buf);
-					if (obj_field_name == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_object_field_end;
-					state = json_tokener_state_eatws;
-					break;
-				}
-				else if (c == '\\')
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					saved_state = json_tokener_state_object_field;
-					state = json_tokener_state_string_escape;
-					break;
-				}
-				else if ((tok->flags & JSON_TOKENER_STRICT) && (unsigned char)c <= 0x1f)
-				{
-					// Disallow control characters in strict mode
-					tok->err = json_tokener_error_parse_string;
-					goto out;
-				}
-				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					goto out;
-				}
-			}
-		}
-		break;
 
 		case json_tokener_state_object_field_end:
 			if (c == ':')
