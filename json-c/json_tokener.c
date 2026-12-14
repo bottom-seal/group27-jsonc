@@ -324,6 +324,13 @@ struct json_object *json_tokener_parse_verbose(const char *str, enum json_tokene
 static locale_t c_numeric_locale = (locale_t)0;
 #endif /* HAVE_USELOCALE */
 
+/* Skip whitespace (and comments) first, then go on in state next. */
+static void json_tokener_then(struct json_tokener *tok, enum json_tokener_state next)
+{
+	saved_state = next;
+	state = json_tokener_state_eatws;
+}
+
 struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *str, int len)
 {
 	struct json_object *obj = NULL;
@@ -1206,8 +1213,7 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 					tok->err = json_tokener_error_parse_unexpected;
 					goto out;
 				}
-				saved_state = json_tokener_state_finish;
-				state = json_tokener_state_eatws;
+				json_tokener_then(tok, json_tokener_state_finish);
 			}
 			else
 			{
@@ -1224,36 +1230,42 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			break;
 
 		case json_tokener_state_array_add:
+			/* Add the value just read to the array. On failure: out of memory.
+			 * On success the array owns it. */
 			if (json_object_array_add(current, obj) != 0)
 			{
 				tok->err = json_tokener_error_memory;
 				goto out;
 			}
 			obj = NULL; /* ownership transferred to the array */
-			saved_state = json_tokener_state_array_sep;
-			state = json_tokener_state_eatws;
+			json_tokener_then(tok, json_tokener_state_array_sep);
 			goto redo_char;
 
-		case json_tokener_state_array_sep:
-			if (c == ']')
+		case json_tokener_state_array_sep:  /* after a value in an array */
+		case json_tokener_state_object_sep: /* after a value in an object */
+		{
+			int is_array = (state == json_tokener_state_array_sep);
+			if (c == (is_array ? ']' : '}'))
 			{
 				// Minimize memory usage; assume parsed objs are unlikely to be changed
-				json_object_array_shrink(current, 0);
-
-				saved_state = json_tokener_state_finish;
-				state = json_tokener_state_eatws;
+				if (is_array)
+					json_object_array_shrink(current, 0);
+				json_tokener_then(tok, json_tokener_state_finish);
 			}
 			else if (c == ',')
 			{
-				saved_state = json_tokener_state_array_after_sep;
-				state = json_tokener_state_eatws;
+				json_tokener_then(tok, is_array
+				                           ? json_tokener_state_array_after_sep
+				                           : json_tokener_state_object_field_start_after_sep);
 			}
 			else
 			{
-				tok->err = json_tokener_error_parse_array;
+				tok->err = is_array ? json_tokener_error_parse_array
+				                    : json_tokener_error_parse_object_value_sep;
 				goto out;
 			}
-			break;
+		}
+		break;
 
 		case json_tokener_state_object_field_start:
 		case json_tokener_state_object_field_start_after_sep:
@@ -1350,6 +1362,8 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			goto redo_char;
 
 		case json_tokener_state_object_value_add:
+			/* Add the value just read to the object under its key. On failure:
+			 * out of memory. On success the object owns it. */
 			if (json_object_object_add(current, obj_field_name, obj) != 0)
 			{
 				tok->err = json_tokener_error_memory;
@@ -1358,28 +1372,9 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			obj = NULL; /* ownership transferred to the object */
 			free(obj_field_name);
 			obj_field_name = NULL;
-			saved_state = json_tokener_state_object_sep;
-			state = json_tokener_state_eatws;
+			json_tokener_then(tok, json_tokener_state_object_sep);
 			goto redo_char;
 
-		case json_tokener_state_object_sep:
-			/* { */
-			if (c == '}')
-			{
-				saved_state = json_tokener_state_finish;
-				state = json_tokener_state_eatws;
-			}
-			else if (c == ',')
-			{
-				saved_state = json_tokener_state_object_field_start_after_sep;
-				state = json_tokener_state_eatws;
-			}
-			else
-			{
-				tok->err = json_tokener_error_parse_object_value_sep;
-				goto out;
-			}
-			break;
 		}
 		(void)ADVANCE_CHAR(str, tok);
 		if (!c) // This is the char *before* advancing
