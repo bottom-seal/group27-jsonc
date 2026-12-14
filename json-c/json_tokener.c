@@ -315,6 +315,72 @@ struct json_object *json_tokener_parse_verbose(const char *str, enum json_tokene
 
 /* End optimization macro defs */
 
+/* Why json_tokener_scan_string() stopped (specs/strings.md). */
+enum json_tokener_scan_stop
+{
+	json_tokener_scan_quote,   /* at the closing quote (step 1) */
+	json_tokener_scan_escape,  /* at a backslash (step 2) */
+	json_tokener_scan_control, /* at a control character in strict mode (step 3) */
+	json_tokener_scan_end      /* passed a NUL, end of chunk or bad UTF-8 (step 4) */
+};
+
+/* The reading loop of the string and object_field states. Starts at *strp
+ * (current character *cp) and returns with both updated to where it stopped.
+ * The step-4 checks are the ones ADVANCE_CHAR / PEEK_CHAR make inside the
+ * parser, in the same order; tok->err is set as they set it. */
+static enum json_tokener_scan_stop json_tokener_scan_string(struct json_tokener *tok,
+                                                            const char **strp, char *cp,
+                                                            int len, unsigned int *nBytesp)
+{
+	const char *str = *strp;
+	char c = *cp;
+	enum json_tokener_scan_stop stop;
+
+	for (;;)
+	{
+		if (c == tok->quote_char)
+		{
+			stop = json_tokener_scan_quote;
+			break;
+		}
+		if (c == '\\')
+		{
+			stop = json_tokener_scan_escape;
+			break;
+		}
+		if ((tok->flags & JSON_TOKENER_STRICT) && (unsigned char)c <= 0x1f)
+		{
+			stop = json_tokener_scan_control;
+			break;
+		}
+		str++;
+		tok->char_offset++;
+		if (c == 0)
+		{
+			/* passed a NUL: tok->err is left as it is */
+			stop = json_tokener_scan_end;
+			break;
+		}
+		if (tok->char_offset == len)
+		{
+			tok->err = json_tokener_continue;
+			stop = json_tokener_scan_end;
+			break;
+		}
+		if ((tok->flags & JSON_TOKENER_VALIDATE_UTF8) &&
+		    !json_tokener_validate_utf8(*str, nBytesp))
+		{
+			tok->err = json_tokener_error_parse_utf8_string;
+			stop = json_tokener_scan_end;
+			break;
+		}
+		c = *str;
+	}
+	*strp = str;
+	*cp = c;
+	return stop;
+}
+
 #ifdef HAVE_USELOCALE
 /* One-time C-numeric locale, created on first call and reused forever.
  * Avoids per-call duplocale() overhead and the memory leak seen on AIX
@@ -654,48 +720,53 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			}
 			break;
 
-		case json_tokener_state_string:
+		case json_tokener_state_string:       /* a string value */
+		case json_tokener_state_object_field: /* an object key */
 		{
-			/* Advance until we change state */
+			/* specs/strings.md, "Reading, in either state" */
+			int is_key = (state == json_tokener_state_object_field);
 			const char *case_start = str;
-			while (1)
+			enum json_tokener_scan_stop stop =
+			    json_tokener_scan_string(tok, &str, &c, len, nBytesp);
+
+			if (stop == json_tokener_scan_control)
 			{
-				if (c == tok->quote_char)
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					current =
-					    json_object_new_string_len(tok->pb->buf, tok->pb->bpos);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					break;
-				}
-				else if (c == '\\')
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					saved_state = json_tokener_state_string;
-					state = json_tokener_state_string_escape;
-					break;
-				}
-				else if ((tok->flags & JSON_TOKENER_STRICT) && (unsigned char)c <= 0x1f)
-				{
-					// Disallow control characters in strict mode
-					tok->err = json_tokener_error_parse_string;
-					goto out;
-				}
-				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					goto out;
-				}
+				/* step 3: the run is not copied */
+				tok->err = json_tokener_error_parse_string;
+				goto out;
 			}
+			printbuf_memappend_checked(tok->pb, case_start, str - case_start);
+			if (stop == json_tokener_scan_end)
+				goto out;
+			if (stop == json_tokener_scan_escape)
+			{
+				saved_state = is_key ? json_tokener_state_object_field
+				                     : json_tokener_state_string;
+				state = json_tokener_state_string_escape;
+				break;
+			}
+			/* step 1: the closing quote */
+			if (is_key)
+			{
+				obj_field_name = strdup(tok->pb->buf);
+				if (obj_field_name == NULL)
+				{
+					tok->err = json_tokener_error_memory;
+					goto out;
+				}
+				saved_state = json_tokener_state_object_field_end;
+			}
+			else
+			{
+				current = json_object_new_string_len(tok->pb->buf, tok->pb->bpos);
+				if (current == NULL)
+				{
+					tok->err = json_tokener_error_memory;
+					goto out;
+				}
+				saved_state = json_tokener_state_finish;
+			}
+			state = json_tokener_state_eatws;
 		}
 		break;
 
@@ -1280,50 +1351,6 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 				goto out;
 			}
 			break;
-
-		case json_tokener_state_object_field:
-		{
-			/* Advance until we change state */
-			const char *case_start = str;
-			while (1)
-			{
-				if (c == tok->quote_char)
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					obj_field_name = strdup(tok->pb->buf);
-					if (obj_field_name == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_object_field_end;
-					state = json_tokener_state_eatws;
-					break;
-				}
-				else if (c == '\\')
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					saved_state = json_tokener_state_object_field;
-					state = json_tokener_state_string_escape;
-					break;
-				}
-				else if ((tok->flags & JSON_TOKENER_STRICT) && (unsigned char)c <= 0x1f)
-				{
-					// Disallow control characters in strict mode
-					tok->err = json_tokener_error_parse_string;
-					goto out;
-				}
-				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					goto out;
-				}
-			}
-		}
-		break;
 
 		case json_tokener_state_object_field_end:
 			if (c == ':')
