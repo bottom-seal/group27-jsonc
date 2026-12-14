@@ -260,63 +260,6 @@ struct json_object *json_tokener_parse_verbose(const char *str, enum json_tokene
 #define current tok->stack[tok->depth].current
 #define obj_field_name tok->stack[tok->depth].obj_field_name
 
-/* Optimization:
- * json_tokener_parse_ex() consumed a lot of CPU in its main loop,
- * iterating character-by character.  A large performance boost is
- * achieved by using tighter loops to locally handle units such as
- * comments and strings.  Loops that handle an entire token within
- * their scope also gather entire strings and pass them to
- * printbuf_memappend() in a single call, rather than calling
- * printbuf_memappend() one char at a time.
- *
- * PEEK_CHAR() and ADVANCE_CHAR() macros are used for code that is
- * common to both the main loop and the tighter loops.
- */
-
-/* PEEK_CHAR(dest, tok) macro:
- *   Peeks at the current char and stores it in dest.
- *   Returns 1 on success, sets tok->err and returns 0 if no more chars.
- *   Implicit inputs:  str, len, nBytesp vars
- */
-#define PEEK_CHAR(dest, tok)                                                 \
-	(((tok)->char_offset == len)                                         \
-	     ? (((tok)->depth == 0 && state == json_tokener_state_eatws &&   \
-	         saved_state == json_tokener_state_finish)                   \
-	            ? (((tok)->err = json_tokener_success), 0)               \
-	            : (((tok)->err = json_tokener_continue), 0))             \
-	     : (((tok->flags & JSON_TOKENER_VALIDATE_UTF8) &&                \
-	         (!json_tokener_validate_utf8(*str, nBytesp)))               \
-	            ? ((tok->err = json_tokener_error_parse_utf8_string), 0) \
-	            : (((dest) = *str), 1)))
-
-/* ADVANCE_CHAR() macro:
- *   Increments str & tok->char_offset.
- *   For convenience of existing conditionals, returns the old value of c (0 on eof).
- *   Implicit inputs:  c var
- */
-#define ADVANCE_CHAR(str, tok) (++(str), ((tok)->char_offset)++, c)
-
-/* printbuf_memappend_checked(p, s, l) macro:
- *   Add string s of length l to printbuffer p.
- *   If operation fails abort parse operation with memory error.
- */
-#define printbuf_memappend_checked(p, s, l)                   \
-	do {                                                  \
-		if (printbuf_memappend((p), (s), (l)) < 0)    \
-		{                                             \
-			tok->err = json_tokener_error_memory; \
-			goto out;                             \
-		}                                             \
-	} while (0)
-
-/* End optimization macro defs */
-
-#ifdef HAVE_USELOCALE
-/* One-time C-numeric locale, created on first call and reused forever.
- * Avoids per-call duplocale() overhead and the memory leak seen on AIX
- * where freelocale() does not release all locale category memory.
- * Freed on library unload by json_tokener_locale_fini().
- */
 /* The literal values read by the null and boolean states
  * (specs/literals.md). Each state tries its two literals in order. */
 enum json_tokener_literal_kind
@@ -374,6 +317,63 @@ static struct json_object *json_tokener_literal_object(enum json_tokener_literal
 	return obj;
 }
 
+/* Optimization:
+ * json_tokener_parse_ex() consumed a lot of CPU in its main loop,
+ * iterating character-by character.  A large performance boost is
+ * achieved by using tighter loops to locally handle units such as
+ * comments and strings.  Loops that handle an entire token within
+ * their scope also gather entire strings and pass them to
+ * printbuf_memappend() in a single call, rather than calling
+ * printbuf_memappend() one char at a time.
+ *
+ * PEEK_CHAR() and ADVANCE_CHAR() macros are used for code that is
+ * common to both the main loop and the tighter loops.
+ */
+
+/* PEEK_CHAR(dest, tok) macro:
+ *   Peeks at the current char and stores it in dest.
+ *   Returns 1 on success, sets tok->err and returns 0 if no more chars.
+ *   Implicit inputs:  str, len, nBytesp vars
+ */
+#define PEEK_CHAR(dest, tok)                                                 \
+	(((tok)->char_offset == len)                                         \
+	     ? (((tok)->depth == 0 && state == json_tokener_state_eatws &&   \
+	         saved_state == json_tokener_state_finish)                   \
+	            ? (((tok)->err = json_tokener_success), 0)               \
+	            : (((tok)->err = json_tokener_continue), 0))             \
+	     : (((tok->flags & JSON_TOKENER_VALIDATE_UTF8) &&                \
+	         (!json_tokener_validate_utf8(*str, nBytesp)))               \
+	            ? ((tok->err = json_tokener_error_parse_utf8_string), 0) \
+	            : (((dest) = *str), 1)))
+
+/* ADVANCE_CHAR() macro:
+ *   Increments str & tok->char_offset.
+ *   For convenience of existing conditionals, returns the old value of c (0 on eof).
+ *   Implicit inputs:  c var
+ */
+#define ADVANCE_CHAR(str, tok) (++(str), ((tok)->char_offset)++, c)
+
+/* printbuf_memappend_checked(p, s, l) macro:
+ *   Add string s of length l to printbuffer p.
+ *   If operation fails abort parse operation with memory error.
+ */
+#define printbuf_memappend_checked(p, s, l)                   \
+	do {                                                  \
+		if (printbuf_memappend((p), (s), (l)) < 0)    \
+		{                                             \
+			tok->err = json_tokener_error_memory; \
+			goto out;                             \
+		}                                             \
+	} while (0)
+
+/* End optimization macro defs */
+
+#ifdef HAVE_USELOCALE
+/* One-time C-numeric locale, created on first call and reused forever.
+ * Avoids per-call duplocale() overhead and the memory leak seen on AIX
+ * where freelocale() does not release all locale category memory.
+ * Freed on library unload by json_tokener_locale_fini().
+ */
 static locale_t c_numeric_locale = (locale_t)0;
 #endif /* HAVE_USELOCALE */
 
