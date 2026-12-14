@@ -139,6 +139,17 @@ const char *json_tokener_error_desc(enum json_tokener_error jerr)
 	return json_tokener_errors[jerr];
 }
 
+/* Helper function: match a literal string */
+static int json_tokener_match_literal(const char *literal,
+                                      const char *buffer,
+                                      int size,
+                                      int flags)
+{
+	return ((!(flags & JSON_TOKENER_STRICT) &&
+	         strncasecmp(literal, buffer, size) == 0) ||
+	        strncmp(literal, buffer, size) == 0);
+}
+
 enum json_tokener_error json_tokener_get_error(struct json_tokener *tok)
 {
 	return tok->err;
@@ -546,12 +557,13 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 		{
 			int size;
 			int size_nan;
+
 			printbuf_memappend_checked(tok->pb, &c, 1);
 			size = json_min(tok->st_pos + 1, json_null_str_len);
 			size_nan = json_min(tok->st_pos + 1, json_nan_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_null_str, tok->pb->buf, size) == 0) ||
-			    (strncmp(json_null_str, tok->pb->buf, size) == 0))
+
+			if (json_tokener_match_literal(json_null_str, tok->pb->buf,
+			                               size, tok->flags))
 			{
 				if (tok->st_pos == json_null_str_len)
 				{
@@ -561,9 +573,8 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 					goto redo_char;
 				}
 			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_nan_str, tok->pb->buf, size_nan) == 0) ||
-			         (strncmp(json_nan_str, tok->pb->buf, size_nan) == 0))
+			else if (json_tokener_match_literal(json_nan_str, tok->pb->buf,
+			                                    size_nan, tok->flags))
 			{
 				if (tok->st_pos == json_nan_str_len)
 				{
@@ -583,6 +594,7 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 				tok->err = json_tokener_error_parse_null;
 				goto out;
 			}
+
 			tok->st_pos++;
 		}
 		break;
@@ -896,12 +908,13 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 		case json_tokener_state_boolean:
 		{
 			int size1, size2;
+
 			printbuf_memappend_checked(tok->pb, &c, 1);
 			size1 = json_min(tok->st_pos + 1, json_true_str_len);
 			size2 = json_min(tok->st_pos + 1, json_false_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_true_str, tok->pb->buf, size1) == 0) ||
-			    (strncmp(json_true_str, tok->pb->buf, size1) == 0))
+
+			if (json_tokener_match_literal(json_true_str, tok->pb->buf,
+			                               size1, tok->flags))
 			{
 				if (tok->st_pos == json_true_str_len)
 				{
@@ -916,9 +929,8 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 					goto redo_char;
 				}
 			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_false_str, tok->pb->buf, size2) == 0) ||
-			         (strncmp(json_false_str, tok->pb->buf, size2) == 0))
+			else if (json_tokener_match_literal(json_false_str, tok->pb->buf,
+			                                    size2, tok->flags))
 			{
 				if (tok->st_pos == json_false_str_len)
 				{
@@ -938,6 +950,7 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 				tok->err = json_tokener_error_parse_boolean;
 				goto out;
 			}
+
 			tok->st_pos++;
 		}
 		break;
