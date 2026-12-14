@@ -16,6 +16,7 @@ catch yet is listed in `oracle/README.md`.
 | `fuzz/` | Differential fuzzer: the baseline and a rewrite in one program, fed generated inputs. See `fuzz/README.md` | Role A |
 | `strategy/` | The Test Strategy's equivalence classes and boundary values as code, and a check that the gate's inputs cover them. See `strategy/README.md` | Role C |
 | `mutation/` | Mutation testing of the gate: how many planted mistakes it catches, and which layer catches each. See `mutation/README.md` | Role C |
+| `specs/` | SDD specs of the states Role B rewrites, written from the baseline before each rewrite | Role B |
 | `docs/` | Test Strategy Document (`test-strategy.md`), mutation results, coverage tables | Role C |
 | `bughunt/` | Earlier bug hunt: 8 json-c bugs, reproducers and harnesses. Reference only | Nobody |
 | `ci/`, `.github/` | The checks every pull request must pass, path rules, code owners. See `ci/README.md` | Role A |

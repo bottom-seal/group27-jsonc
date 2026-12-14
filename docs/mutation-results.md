@@ -117,18 +117,29 @@ gate 說 PASS，代表重構版和原版在 1,055,109 個答案上都一樣。�
 
 ## 7. Role B 的重構嘗試（截至 2026-12-14）
 
-同一套工具也能判斷真實的重構（`run.py --candidate`）：
+同一套工具也能判斷真實的重構（`run.py --candidate`，結果在 `mutation/results/role-b/`）。
+每個 commit 另外在沒有 `uselocale` 的設定下建置一次（`cmake -DHAVE_USELOCALE=`），因為 gate 只在有 `uselocale` 的 Linux 上編譯。
 
-| 嘗試 | gate 判斷 | 被哪一層擋下 |
-|---|---|---|
-| SDD 第 1 次（`cf2de19`） | BUILD ERROR | `-Werror`：`json_false_str_len` 宣告了沒用到 |
-| SDD 第 2 次（`86a467d`） | PASS | — |
-| agent-literals 第 1 次（`7f02d74`，PR #23） | PASS | gate 沒擋到；review 時發現沒有 `uselocale` 的平台會編譯失敗（見 test-strategy 第 10 節） |
-| agent-literals 第 2 次（`b37fc20`） | PASS | 修正上一個問題 |
-| agent-strings 第 1 次（`46587d7`） | PASS | — |
+| PR | 方法 | 狀態 | commit | gate | 沒有 `uselocale` 時建置 |
+|---|---|---|---|---|---|
+| #26 | SDD | literals | `cf2de19`（第 1 次） | **BUILD ERROR**（`-Werror`：`json_false_str_len` 沒用到） | **失敗** |
+| #26 | SDD | literals | `86a467d`（第 2 次） | PASS | **失敗** |
+| #26 | SDD | literals | `b37fc20`（第 3 次） | PASS | 成功 |
+| #23 | agent | literals | `7f02d74` | PASS | **失敗** |
+| #28 | agent | strings | `46587d7` | PASS | 成功 |
+| #31 | SDD | strings | `eaf506c` | PASS | 成功 |
+| #33 | agent | number | `28f54b0` | PASS | 成功 |
+| #36 | SDD | number | `9f3842a` | PASS | 成功 |
 
-到目前為止，AI 重構造成了 2 個錯誤：1 個被 gate 的 `-Werror` 建置擋下，1 個 gate 看不到，是人工 review 抓到的。
-Role B 的實驗還在進行中，之後的嘗試可以用同一個指令補進這張表。
+8 次嘗試中，AI 共犯了 4 個錯：
+
+- 1 個被 gate 擋下（`-Werror` 建置）。
+- 3 個 gate 看不到：新的 helper 函式被放進 `#ifdef HAVE_USELOCALE` 裡，在沒有 `uselocale` 的平台上編譯失敗。
+  **agent 和 SDD 兩種方法都犯了同一個錯**（#23、#26 的前兩次），是在 review #23 時人工發現的。
+
+gate 的答案比對沒有放過任何行為差異（8 個版本的行為都和原版相同）；漏掉的全部是「在別的平台能不能編譯」。
+這指出 gate 下一個值得補的地方：CI 多跑一次不帶 `uselocale` 的建置。#26、#31、#36 合併後的版本也檢查過：
+gate PASS（含 `strategy.txt`）、沒有 `uselocale` 時可以建置、差異模糊測試 3 分鐘沒有差異。
 
 ## 8. 重現
 

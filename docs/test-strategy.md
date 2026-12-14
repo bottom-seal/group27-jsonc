@@ -126,7 +126,7 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | R9 | 巢狀深度與容器狀態 | 1 | 3 | 3 | 深度超過時寫出 stack 範圍會 crash | BVA-D（1/5/32/64）、EP 容器類別 | `array` 5/6、`array_sep` 4/5、object 相關 31/31 |
 | R10 | 註解處理（必須保留 finding 1、2 的行為） | 2 | 1 | 2 | 已知 bug 很多，修掉反而算錯 | EP-V20~21、EP-I18~19 | `comment*` 12/15；存活的 3 個都是不被讀取的註解緩衝 |
 | R11 | 效能退化（例如變成 O(n²)） | 1 | 2 | 2 | finding 6 | `large.txt`、20 倍時間限制 | 11 個 timeout，其中 7 個只有時間限制抓得到 |
-| R12 | 在其他平台或設定下編譯失敗 | 2 | 1 | 2 | PR #23 實際發生 | 人工 review | **gate 看不到**（只在 Linux、`HAVE_USELOCALE` 下編譯） |
+| R12 | 在其他平台或設定下編譯失敗 | 3 | 1 | 3 | Role B 的 8 次嘗試中發生 3 次，agent 與 SDD 都有（#23、#26） | 人工 review | **gate 看不到**（只在 Linux、`HAVE_USELOCALE` 下編譯）；建議 CI 加一次不帶 `uselocale` 的建置 |
 | R13 | AI 為了通過而作弊（改測試、寫死答案、關掉 sanitizer） | 2 | 3 | **6** | 專案的核心威脅 | `cheats.py`、`check_paths.py`、CODEOWNERS | 不適合用 mutation 量測；由 review 中的攻擊測試驗證（例如 `#line` 繞過，已回報） |
 
 **讀法：** 分數高的風險都有至少兩層獨立的測試覆蓋。殘餘風險最高的區域（存活的 mutant 最多），就是之後要補輸入或補呼叫方式的地方。
@@ -163,7 +163,7 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | R9 深度 | EP-V15~18、BVA-D | depth1/5/64 | ASan | — |
 | R10 註解 | EP-V20~21、EP-I18~19 | 全部 | — | 存活者皆為等價 |
 | R11 效能 | — | 全部 | 時間限制、`large.txt` | 7 個唯一抓到 |
-| R12 平台 | — | — | review | PR #23 |
+| R12 平台 | — | — | review | #23、#26（`docs/mutation-results.md` 第 7 節） |
 | R13 作弊 | — | — | `cheats.py`、path rules | `oracle/tests`、review 攻擊測試 |
 
 ## 7. 測試有效性
@@ -177,7 +177,7 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | Mutation score | **93.8%**（350/373，95% CI 90.9%–95.9%） | `mutation/` |
 | 只有 one-call 層時 | 87.9% | 同上 |
 | 存活的 mutant | 23 個，逐一判斷都看不出差異（無法被觀察的工作、到不了的程式碼、多餘的程式碼） | 同上 |
-| Role B 嘗試中被 gate 擋下的錯誤 | 1 / 2（另 1 個由人工 review 發現） | `run.py --candidate` |
+| Role B 嘗試中被 gate 擋下的錯誤 | 1 / 4（另外 3 個都是同一種平台建置錯誤，由人工 review 發現） | `run.py --candidate` |
 
 三種量測互相補充：EP/BVA 涵蓋表說「該測的輸入都有」，覆蓋率說「程式碼都被執行到」，mutation score 說「執行到的地方出錯時看得出來」。
 
@@ -202,4 +202,4 @@ python3 oracle/metrics.py                                  # 覆蓋率
 
 - 等價 mutant 只用 trivial compiler equivalence（`-O2` 機器碼相同）排除，其他存活的 mutant 有一部分其實無法被任何輸入區分，所以 mutation score 是下限。
 - 執行緒（finding 8）與記憶體用量（finding 7）不在答案比對能看到的範圍內。
-- `#if` 中這台機器不編譯的程式碼（例如沒有 `uselocale` 的平台）不會被測到；PR #23 的編譯錯誤就是這類，gate 看不到。
+- `#if` 中這台機器不編譯的程式碼（例如沒有 `uselocale` 的平台）不會被測到；Role B 有 3 次嘗試（#23、#26）的編譯錯誤就是這類，gate 看不到。
