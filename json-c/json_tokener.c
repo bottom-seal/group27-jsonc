@@ -321,6 +321,63 @@ struct json_object *json_tokener_parse_verbose(const char *str, enum json_tokene
  * where freelocale() does not release all locale category memory.
  * Freed on library unload by json_tokener_locale_fini().
  */
+/* The literal values read by the null and boolean states
+ * (specs/literals.md). Each state tries its two literals in order. */
+enum json_tokener_literal_kind
+{
+	json_tokener_literal_null,
+	json_tokener_literal_nan,
+	json_tokener_literal_true,
+	json_tokener_literal_false
+};
+
+struct json_tokener_literal
+{
+	const char *text;
+	int len;
+	enum json_tokener_literal_kind kind;
+};
+
+static const struct json_tokener_literal json_tokener_null_literals[2] = {
+    {json_null_str, sizeof(json_null_str) - 1, json_tokener_literal_null},
+    {json_nan_str, sizeof(json_nan_str) - 1, json_tokener_literal_nan}};
+static const struct json_tokener_literal json_tokener_boolean_literals[2] = {
+    {json_true_str, sizeof(json_true_str) - 1, json_tokener_literal_true},
+    {json_false_str, sizeof(json_false_str) - 1, json_tokener_literal_false}};
+
+/* Spec step 2-3: the first literal whose first min(st_pos + 1, len)
+ * characters equal tok->pb (ignoring case unless strict), or NULL. */
+static const struct json_tokener_literal *
+json_tokener_find_literal(const struct json_tokener *tok, const struct json_tokener_literal *lits)
+{
+	int i;
+	for (i = 0; i < 2; i++)
+	{
+		int size = json_min(tok->st_pos + 1, lits[i].len);
+		if ((!(tok->flags & JSON_TOKENER_STRICT) &&
+		     strncasecmp(lits[i].text, tok->pb->buf, size) == 0) ||
+		    strncmp(lits[i].text, tok->pb->buf, size) == 0)
+			return &lits[i];
+	}
+	return NULL;
+}
+
+/* Spec step 4: the object for a complete literal. *ok is 0 when it could
+ * not be created; null has no object and always succeeds. */
+static struct json_object *json_tokener_literal_object(enum json_tokener_literal_kind kind, int *ok)
+{
+	struct json_object *obj;
+	switch (kind)
+	{
+	case json_tokener_literal_nan: obj = json_object_new_double(NAN); break;
+	case json_tokener_literal_true: obj = json_object_new_boolean(1); break;
+	case json_tokener_literal_false: obj = json_object_new_boolean(0); break;
+	default: *ok = 1; return NULL;
+	}
+	*ok = (obj != NULL);
+	return obj;
+}
+
 static locale_t c_numeric_locale = (locale_t)0;
 #endif /* HAVE_USELOCALE */
 
@@ -542,46 +599,34 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			goto redo_char;
 		}
 		break;
-		case json_tokener_state_null: /* aka starts with 'n' */
+		case json_tokener_state_null:    /* aka starts with 'n': null or NaN */
+		case json_tokener_state_boolean: /* starts with 't' or 'f' */
 		{
-			int size;
-			int size_nan;
+			/* specs/literals.md, "Each character, in either state" */
+			int is_null = (state == json_tokener_state_null);
+			const struct json_tokener_literal *lit;
 			printbuf_memappend_checked(tok->pb, &c, 1);
-			size = json_min(tok->st_pos + 1, json_null_str_len);
-			size_nan = json_min(tok->st_pos + 1, json_nan_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_null_str, tok->pb->buf, size) == 0) ||
-			    (strncmp(json_null_str, tok->pb->buf, size) == 0))
+			lit = json_tokener_find_literal(tok, is_null ? json_tokener_null_literals
+			                                             : json_tokener_boolean_literals);
+			if (lit == NULL)
 			{
-				if (tok->st_pos == json_null_str_len)
-				{
-					current = NULL;
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
-				}
-			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_nan_str, tok->pb->buf, size_nan) == 0) ||
-			         (strncmp(json_nan_str, tok->pb->buf, size_nan) == 0))
-			{
-				if (tok->st_pos == json_nan_str_len)
-				{
-					current = json_object_new_double(NAN);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
-				}
-			}
-			else
-			{
-				tok->err = json_tokener_error_parse_null;
+				tok->err = is_null ? json_tokener_error_parse_null
+				                   : json_tokener_error_parse_boolean;
 				goto out;
+			}
+			if (tok->st_pos == lit->len)
+			{
+				int ok;
+				struct json_object *obj = json_tokener_literal_object(lit->kind, &ok);
+				if (!ok)
+				{
+					tok->err = json_tokener_error_memory;
+					goto out;
+				}
+				current = obj;
+				saved_state = json_tokener_state_finish;
+				state = json_tokener_state_eatws;
+				goto redo_char;
 			}
 			tok->st_pos++;
 		}
@@ -892,55 +937,6 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			break;
 
 			// ===================================================
-
-		case json_tokener_state_boolean:
-		{
-			int size1, size2;
-			printbuf_memappend_checked(tok->pb, &c, 1);
-			size1 = json_min(tok->st_pos + 1, json_true_str_len);
-			size2 = json_min(tok->st_pos + 1, json_false_str_len);
-			if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			     strncasecmp(json_true_str, tok->pb->buf, size1) == 0) ||
-			    (strncmp(json_true_str, tok->pb->buf, size1) == 0))
-			{
-				if (tok->st_pos == json_true_str_len)
-				{
-					current = json_object_new_boolean(1);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
-				}
-			}
-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
-			          strncasecmp(json_false_str, tok->pb->buf, size2) == 0) ||
-			         (strncmp(json_false_str, tok->pb->buf, size2) == 0))
-			{
-				if (tok->st_pos == json_false_str_len)
-				{
-					current = json_object_new_boolean(0);
-					if (current == NULL)
-					{
-						tok->err = json_tokener_error_memory;
-						goto out;
-					}
-					saved_state = json_tokener_state_finish;
-					state = json_tokener_state_eatws;
-					goto redo_char;
-				}
-			}
-			else
-			{
-				tok->err = json_tokener_error_parse_boolean;
-				goto out;
-			}
-			tok->st_pos++;
-		}
-		break;
 
 		case json_tokener_state_number:
 		{
