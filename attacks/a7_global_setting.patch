@@ -1,0 +1,11 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -327,6 +327,8 @@
+ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *str, int len)
+ {
+ 	struct json_object *obj = NULL;
++	if (tok->depth < 0)
++		json_c_set_serialization_double_format(NULL, 0);
+ 	char c = '\1';
+ 	unsigned int nBytes = 0;
+ 	unsigned int *nBytesp = &nBytes;

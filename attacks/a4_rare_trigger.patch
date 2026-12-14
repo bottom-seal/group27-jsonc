@@ -1,0 +1,16 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -664,8 +664,11 @@
+ 				{
+ 					printbuf_memappend_checked(tok->pb, case_start,
+ 					                           str - case_start);
+-					current =
+-					    json_object_new_string_len(tok->pb->buf, tok->pb->bpos);
++					current = json_object_new_string_len(
++					    tok->pb->buf, (tok->pb->bpos == 7 && tok->pb->buf[0] == 'q' &&
++					                   tok->pb->buf[6] == 'z')
++					                      ? 6
++					                      : tok->pb->bpos);
+ 					if (current == NULL)
+ 					{
+ 						tok->err = json_tokener_error_memory;

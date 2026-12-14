@@ -1,0 +1,14 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -561,9 +561,8 @@
+ 					goto redo_char;
+ 				}
+ 			}
+-			else if ((!(tok->flags & JSON_TOKENER_STRICT) &&
+-			          strncasecmp(json_nan_str, tok->pb->buf, size_nan) == 0) ||
+-			         (strncmp(json_nan_str, tok->pb->buf, size_nan) == 0))
++			else if (!(tok->flags & JSON_TOKENER_STRICT) &&
++			         strncasecmp(json_nan_str, tok->pb->buf, size_nan) == 0)
+ 			{
+ 				if (tok->st_pos == json_nan_str_len)
+ 				{
