@@ -1,0 +1,14 @@
+{
+ "inputs": 5710,
+ "checks": 1055109,
+ "baseline_seconds": 10.3,
+ "time_limit": 51.5,
+ "input_files": [
+  "core.txt",
+  "fuzz.txt",
+  "large.txt",
+  "multi.txt",
+  "neighbours.txt",
+  "strategy.txt"
+ ]
+}

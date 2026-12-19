@@ -1,0 +1,8 @@
+{"name": "cf2de19", "candidate": true, "status": "werror", "detail": "/home/claude/rv/c_cf2de19.c:100:18: error: \u2018json_false_str_len\u2019 defined but not used [-Werror=unused-const-variable=]", "wall": 0.7}
+{"name": "86a467d", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 12.3, "wall": 13.3}
+{"name": "b37fc20", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 12.1, "wall": 13.2}
+{"name": "7f02d74", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 10.5, "wall": 11.5}
+{"name": "46587d7", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 10.7, "wall": 11.7}
+{"name": "eaf506c", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 11.1, "wall": 12.0}
+{"name": "28f54b0", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 11.2, "wall": 12.1}
+{"name": "9f3842a", "candidate": true, "status": "survived", "layers": {}, "files": {}, "flags": {}, "events": [], "mismatches": 0, "seconds": 10.5, "wall": 11.4}

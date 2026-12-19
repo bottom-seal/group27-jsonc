@@ -159,6 +159,9 @@ Inputs, one per line:
   an array of 50,000 numbers, an object with 20,000 keys, 31 nested arrays and
   a 206 KB string in an array.
 - `inputs/fuzz.txt`: inputs the differential fuzzer found that the others miss.
+- `inputs/strategy.txt`: 12 boundary values from the Test Strategy that no
+  other input had (`strategy/check.py`): nesting 62, 63 and 64 for the
+  depth-64 tokener, INT64_MIN − 1 and UINT64_MAX.
 - `inputs/neighbours.txt`: 2,268 inputs made from 120 short documents in
   `core.txt` that the baseline accepts, by replacing each character the
   tokener compares against (`{ } [ ] , : " * + - . / 0-9 e E` and the letters
@@ -166,7 +169,7 @@ Inputs, one per line:
   just above it, one at a time. Mistakes like `c == '}'` becoming `c >= '}'`
   need such a neighbour (here `~`) in the right place.
 
-A full check is 1,051,570 answers. `\xNN`
+A full check is 1,055,109 answers. `\xNN`
 (exactly two hex digits) stands for the byte 0xNN, and a literal backslash
 before `x` is written `\x5c`.
 
