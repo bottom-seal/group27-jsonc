@@ -1,0 +1,876 @@
+{
+ "mutants": 450,
+ "statuses": {
+  "killed": 268,
+  "crash": 71,
+  "timeout": 11,
+  "survived": 23,
+  "werror": 61,
+  "unviable": 4,
+  "equivalent": 7,
+  "duplicate": 5
+ },
+ "score": {
+  "caught": 350,
+  "judged": 373,
+  "score": 0.938337801608579,
+  "ci95": [
+   0.9092,
+   0.9586
+  ]
+ },
+ "score_with_werror": {
+  "caught": 411,
+  "judged": 434,
+  "score": 0.9470046082949308,
+  "ci95": [
+   0.9217,
+   0.9644
+  ]
+ },
+ "layers": {
+  "memory": {
+   "detects": 197,
+   "only": 11
+  },
+  "locale": {
+   "detects": 241,
+   "only": 2
+  },
+  "pieces": {
+   "detects": 276,
+   "only": 1
+  },
+  "documents": {
+   "detects": 280,
+   "only": 2
+  },
+  "reset": {
+   "detects": 273,
+   "only": 0
+  },
+  "one-call": {
+   "detects": 272,
+   "only": 2
+  },
+  "crash": {
+   "detects": 71,
+   "only": 46
+  },
+  "timeout": {
+   "detects": 11,
+   "only": 7
+  },
+  "output": {
+   "detects": 0,
+   "only": 0
+  }
+ },
+ "cumulative": [
+  {
+   "layers": [
+    "one-call"
+   ],
+   "added": "one-call",
+   "caught": 328,
+   "score": 0.8793565683646113
+  },
+  {
+   "layers": [
+    "one-call",
+    "reset"
+   ],
+   "added": "reset",
+   "caught": 330,
+   "score": 0.8847184986595175
+  },
+  {
+   "layers": [
+    "documents",
+    "one-call",
+    "reset"
+   ],
+   "added": "documents",
+   "caught": 336,
+   "score": 0.900804289544236
+  },
+  {
+   "layers": [
+    "documents",
+    "one-call",
+    "pieces",
+    "reset"
+   ],
+   "added": "pieces",
+   "caught": 337,
+   "score": 0.903485254691689
+  },
+  {
+   "layers": [
+    "documents",
+    "locale",
+    "one-call",
+    "pieces",
+    "reset"
+   ],
+   "added": "locale",
+   "caught": 339,
+   "score": 0.9088471849865952
+  },
+  {
+   "layers": [
+    "documents",
+    "locale",
+    "memory",
+    "one-call",
+    "pieces",
+    "reset"
+   ],
+   "added": "memory",
+   "caught": 350,
+   "score": 0.938337801608579
+  }
+ ],
+ "files": {
+  "core": {
+   "detects": 338,
+   "only": 106
+  },
+  "neighbours": {
+   "detects": 216,
+   "only": 0
+  },
+  "multi": {
+   "detects": 122,
+   "only": 0
+  },
+  "large": {
+   "detects": 97,
+   "only": 0
+  },
+  "fuzz": {
+   "detects": 105,
+   "only": 1
+  },
+  "api": {
+   "detects": 14,
+   "only": 4
+  },
+  "strategy": {
+   "detects": 78,
+   "only": 0
+  }
+ },
+ "killed_only_with_flags": 31,
+ "killed": 268,
+ "operators": {
+  "AOR": {
+   "made": 20,
+   "caught": 16,
+   "judged": 16,
+   "score": 1.0,
+   "ci95": [
+    0.8064,
+    1.0
+   ],
+   "werror": 0
+  },
+  "CRP": {
+   "made": 95,
+   "caught": 82,
+   "judged": 88,
+   "score": 0.9318181818181818,
+   "ci95": [
+    0.8591,
+    0.9684
+   ],
+   "werror": 2
+  },
+  "LCR": {
+   "made": 40,
+   "caught": 24,
+   "judged": 24,
+   "score": 1.0,
+   "ci95": [
+    0.862,
+    1.0
+   ],
+   "werror": 16
+  },
+  "ROR": {
+   "made": 81,
+   "caught": 72,
+   "judged": 79,
+   "score": 0.9113924050632911,
+   "ci95": [
+    0.8282,
+    0.9564
+   ],
+   "werror": 0
+  },
+  "SDL": {
+   "made": 194,
+   "caught": 136,
+   "judged": 146,
+   "score": 0.9315068493150684,
+   "ci95": [
+    0.8785,
+    0.9624
+   ],
+   "werror": 43
+  },
+  "UOD": {
+   "made": 20,
+   "caught": 20,
+   "judged": 20,
+   "score": 1.0,
+   "ci95": [
+    0.8389,
+    1.0
+   ],
+   "werror": 0
+  }
+ },
+ "functions": {
+  "is_hex_char": {
+   "made": 7,
+   "caught": 5,
+   "judged": 5,
+   "score": 1.0,
+   "ci95": [
+    0.5655,
+    1.0
+   ],
+   "werror": 2
+  },
+  "is_ws_char": {
+   "made": 4,
+   "caught": 1,
+   "judged": 1,
+   "score": 1.0,
+   "ci95": [
+    0.2065,
+    1.0
+   ],
+   "werror": 3
+  },
+  "json_tokener_error_desc": {
+   "made": 4,
+   "caught": 3,
+   "judged": 3,
+   "score": 1.0,
+   "ci95": [
+    0.4385,
+    1.0
+   ],
+   "werror": 1
+  },
+  "json_tokener_free": {
+   "made": 2,
+   "caught": 2,
+   "judged": 2,
+   "score": 1.0,
+   "ci95": [
+    0.3424,
+    1.0
+   ],
+   "werror": 0
+  },
+  "json_tokener_get_error": {
+   "made": 1,
+   "caught": 0,
+   "judged": 0,
+   "score": null,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "werror": 1
+  },
+  "json_tokener_get_parse_end": {
+   "made": 1,
+   "caught": 0,
+   "judged": 1,
+   "score": 0.0,
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "werror": 0
+  },
+  "json_tokener_locale_fini": {
+   "made": 1,
+   "caught": 0,
+   "judged": 1,
+   "score": 0.0,
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "werror": 0
+  },
+  "json_tokener_new_ex": {
+   "made": 12,
+   "caught": 10,
+   "judged": 10,
+   "score": 1.0,
+   "ci95": [
+    0.7225,
+    1.0
+   ],
+   "werror": 2
+  },
+  "json_tokener_parse": {
+   "made": 2,
+   "caught": 0,
+   "judged": 0,
+   "score": null,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "werror": 2
+  },
+  "json_tokener_parse_double": {
+   "made": 5,
+   "caught": 1,
+   "judged": 1,
+   "score": 1.0,
+   "ci95": [
+    0.2065,
+    1.0
+   ],
+   "werror": 2
+  },
+  "json_tokener_parse_ex": {
+   "made": 363,
+   "caught": 290,
+   "judged": 310,
+   "score": 0.9354838709677419,
+   "ci95": [
+    0.9025,
+    0.9579
+   ],
+   "werror": 40
+  },
+  "json_tokener_parse_verbose": {
+   "made": 5,
+   "caught": 4,
+   "judged": 5,
+   "score": 0.8,
+   "ci95": [
+    0.3755,
+    0.9638
+   ],
+   "werror": 0
+  },
+  "json_tokener_reset": {
+   "made": 5,
+   "caught": 5,
+   "judged": 5,
+   "score": 1.0,
+   "ci95": [
+    0.5655,
+    1.0
+   ],
+   "werror": 0
+  },
+  "json_tokener_reset_level": {
+   "made": 2,
+   "caught": 2,
+   "judged": 2,
+   "score": 1.0,
+   "ci95": [
+    0.3424,
+    1.0
+   ],
+   "werror": 0
+  },
+  "json_tokener_set_flags": {
+   "made": 1,
+   "caught": 1,
+   "judged": 1,
+   "score": 1.0,
+   "ci95": [
+    0.2065,
+    1.0
+   ],
+   "werror": 0
+  },
+  "json_tokener_validate_utf8": {
+   "made": 35,
+   "caught": 26,
+   "judged": 26,
+   "score": 1.0,
+   "ci95": [
+    0.8713,
+    1.0
+   ],
+   "werror": 8
+  }
+ },
+ "states": {
+  "(loop)": {
+   "caught": 0,
+   "judged": 0,
+   "score": null,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "(out)": {
+   "caught": 10,
+   "judged": 10,
+   "score": 1.0,
+   "ci95": [
+    0.7225,
+    1.0
+   ]
+  },
+  "(setup)": {
+   "caught": 7,
+   "judged": 9,
+   "score": 0.7777777777777778,
+   "ci95": [
+    0.4526,
+    0.9368
+   ]
+  },
+  "array": {
+   "caught": 5,
+   "judged": 6,
+   "score": 0.8333333333333334,
+   "ci95": [
+    0.4365,
+    0.9699
+   ]
+  },
+  "array_add": {
+   "caught": 3,
+   "judged": 3,
+   "score": 1.0,
+   "ci95": [
+    0.4385,
+    1.0
+   ]
+  },
+  "array_sep": {
+   "caught": 4,
+   "judged": 5,
+   "score": 0.8,
+   "ci95": [
+    0.3755,
+    0.9638
+   ]
+  },
+  "boolean": {
+   "caught": 19,
+   "judged": 19,
+   "score": 1.0,
+   "ci95": [
+    0.8318,
+    1.0
+   ]
+  },
+  "comment": {
+   "caught": 2,
+   "judged": 3,
+   "score": 0.6666666666666666,
+   "ci95": [
+    0.2077,
+    0.9385
+   ]
+  },
+  "comment_end": {
+   "caught": 2,
+   "judged": 3,
+   "score": 0.6666666666666666,
+   "ci95": [
+    0.2077,
+    0.9385
+   ]
+  },
+  "comment_eol": {
+   "caught": 4,
+   "judged": 5,
+   "score": 0.8,
+   "ci95": [
+    0.3755,
+    0.9638
+   ]
+  },
+  "comment_start": {
+   "caught": 4,
+   "judged": 4,
+   "score": 1.0,
+   "ci95": [
+    0.5101,
+    1.0
+   ]
+  },
+  "eatws": {
+   "caught": 3,
+   "judged": 4,
+   "score": 0.75,
+   "ci95": [
+    0.3006,
+    0.9544
+   ]
+  },
+  "escape_unicode": {
+   "caught": 40,
+   "judged": 42,
+   "score": 0.9523809523809523,
+   "ci95": [
+    0.8421,
+    0.9868
+   ]
+  },
+  "escape_unicode_need_escape": {
+   "caught": 4,
+   "judged": 6,
+   "score": 0.6666666666666666,
+   "ci95": [
+    0.3,
+    0.9032
+   ]
+  },
+  "escape_unicode_need_u": {
+   "caught": 5,
+   "judged": 6,
+   "score": 0.8333333333333334,
+   "ci95": [
+    0.4365,
+    0.9699
+   ]
+  },
+  "finish": {
+   "caught": 4,
+   "judged": 4,
+   "score": 1.0,
+   "ci95": [
+    0.5101,
+    1.0
+   ]
+  },
+  "inf": {
+   "caught": 8,
+   "judged": 9,
+   "score": 0.8888888888888888,
+   "ci95": [
+    0.565,
+    0.9801
+   ]
+  },
+  "null": {
+   "caught": 15,
+   "judged": 16,
+   "score": 0.9375,
+   "ci95": [
+    0.7167,
+    0.9889
+   ]
+  },
+  "number": {
+   "caught": 80,
+   "judged": 85,
+   "score": 0.9411764705882353,
+   "ci95": [
+    0.8696,
+    0.9746
+   ]
+  },
+  "object_field": {
+   "caught": 12,
+   "judged": 12,
+   "score": 1.0,
+   "ci95": [
+    0.7575,
+    1.0
+   ]
+  },
+  "object_field_end": {
+   "caught": 1,
+   "judged": 1,
+   "score": 1.0,
+   "ci95": [
+    0.2065,
+    1.0
+   ]
+  },
+  "object_field_start_after_sep": {
+   "caught": 7,
+   "judged": 7,
+   "score": 1.0,
+   "ci95": [
+    0.6457,
+    1.0
+   ]
+  },
+  "object_sep": {
+   "caught": 4,
+   "judged": 4,
+   "score": 1.0,
+   "ci95": [
+    0.5101,
+    1.0
+   ]
+  },
+  "object_value": {
+   "caught": 4,
+   "judged": 4,
+   "score": 1.0,
+   "ci95": [
+    0.5101,
+    1.0
+   ]
+  },
+  "object_value_add": {
+   "caught": 3,
+   "judged": 3,
+   "score": 1.0,
+   "ci95": [
+    0.4385,
+    1.0
+   ]
+  },
+  "start": {
+   "caught": 16,
+   "judged": 16,
+   "score": 1.0,
+   "ci95": [
+    0.8064,
+    1.0
+   ]
+  },
+  "string": {
+   "caught": 11,
+   "judged": 11,
+   "score": 1.0,
+   "ci95": [
+    0.7412,
+    1.0
+   ]
+  },
+  "string_escape": {
+   "caught": 13,
+   "judged": 13,
+   "score": 1.0,
+   "ci95": [
+    0.7719,
+    1.0
+   ]
+  }
+ },
+ "survivors": [
+  {
+   "name": "m0081",
+   "operator": "ROR",
+   "line": 253,
+   "function": "json_tokener_parse_verbose",
+   "state": null,
+   "before": "if (obj != NULL)",
+   "after": "if (obj == NULL)"
+  },
+  {
+   "name": "m0104",
+   "operator": "CRP",
+   "line": 360,
+   "function": "json_tokener_parse_ex",
+   "state": "(setup)",
+   "before": "if (c_numeric_locale == (locale_t)0)",
+   "after": "if (c_numeric_locale == (locale_t)1)"
+  },
+  {
+   "name": "m0105",
+   "operator": "SDL",
+   "line": 362,
+   "function": "json_tokener_parse_ex",
+   "state": "(setup)",
+   "before": "tok->err = json_tokener_error_memory;",
+   "after": ";"
+  },
+  {
+   "name": "m0123",
+   "operator": "CRP",
+   "line": 402,
+   "function": "json_tokener_parse_ex",
+   "state": "eatws",
+   "before": "printbuf_memappend_checked(tok->pb, &c, 1);",
+   "after": "printbuf_memappend_checked(tok->pb, &c, 0);"
+  },
+  {
+   "name": "m0187",
+   "operator": "ROR",
+   "line": 530,
+   "function": "json_tokener_parse_ex",
+   "state": "inf",
+   "before": "if (printbuf_length(tok->pb) > 0 && *(tok->pb->buf) == '-')",
+   "after": "if (printbuf_length(tok->pb) >= 0 && *(tok->pb->buf) == '-')"
+  },
+  {
+   "name": "m0217",
+   "operator": "SDL",
+   "line": 558,
+   "function": "json_tokener_parse_ex",
+   "state": "null",
+   "before": "current = NULL;",
+   "after": ";"
+  },
+  {
+   "name": "m0255",
+   "operator": "SDL",
+   "line": 620,
+   "function": "json_tokener_parse_ex",
+   "state": "comment",
+   "before": "printbuf_memappend_checked(tok->pb, case_start, 1 + str - case_start);",
+   "after": ";"
+  },
+  {
+   "name": "m0267",
+   "operator": "SDL",
+   "line": 638,
+   "function": "json_tokener_parse_ex",
+   "state": "comment_eol",
+   "before": "printbuf_memappend_checked(tok->pb, case_start, str - case_start);",
+   "after": ";"
+  },
+  {
+   "name": "m0272",
+   "operator": "SDL",
+   "line": 645,
+   "function": "json_tokener_parse_ex",
+   "state": "comment_end",
+   "before": "printbuf_memappend_checked(tok->pb, &c, 1);",
+   "after": ";"
+  },
+  {
+   "name": "m0398",
+   "operator": "ROR",
+   "line": 838,
+   "function": "json_tokener_parse_ex",
+   "state": "escape_unicode",
+   "before": "else if (tok->ucs_char < 0x110000)",
+   "after": "else if (tok->ucs_char <= 0x110000)"
+  },
+  {
+   "name": "m0422",
+   "operator": "SDL",
+   "line": 850,
+   "function": "json_tokener_parse_ex",
+   "state": "escape_unicode",
+   "before": "printbuf_memappend_checked(tok->pb, (char *)utf8_replacement_char, 3);",
+   "after": ";"
+  },
+  {
+   "name": "m0434",
+   "operator": "CRP",
+   "line": 867,
+   "function": "json_tokener_parse_ex",
+   "state": "escape_unicode_need_escape",
+   "before": "tok->ucs_char = 0;",
+   "after": "tok->ucs_char = 1;"
+  },
+  {
+   "name": "m0435",
+   "operator": "SDL",
+   "line": 868,
+   "function": "json_tokener_parse_ex",
+   "state": "escape_unicode_need_escape",
+   "before": "tok->st_pos = 0;",
+   "after": ";"
+  },
+  {
+   "name": "m0448",
+   "operator": "SDL",
+   "line": 886,
+   "function": "json_tokener_parse_ex",
+   "state": "escape_unicode_need_u",
+   "before": "tok->ucs_char = 0;",
+   "after": ";"
+  },
+  {
+   "name": "m0504",
+   "operator": "ROR",
+   "line": 953,
+   "function": "json_tokener_parse_ex",
+   "state": "number",
+   "before": "if (printbuf_length(tok->pb) > 0)",
+   "after": "if (printbuf_length(tok->pb) >= 0)"
+  },
+  {
+   "name": "m0505",
+   "operator": "CRP",
+   "line": 953,
+   "function": "json_tokener_parse_ex",
+   "state": "number",
+   "before": "if (printbuf_length(tok->pb) > 0)",
+   "after": "if (printbuf_length(tok->pb) > 1)"
+  },
+  {
+   "name": "m0579",
+   "operator": "ROR",
+   "line": 1028,
+   "function": "json_tokener_parse_ex",
+   "state": "number",
+   "before": "if (case_len > 0)",
+   "after": "if (case_len >= 0)"
+  },
+  {
+   "name": "m0599",
+   "operator": "ROR",
+   "line": 1059,
+   "function": "json_tokener_parse_ex",
+   "state": "number",
+   "before": "if (*num >= '0' && *num <= '9')",
+   "after": "if (*num > '0' && *num <= '9')"
+  },
+  {
+   "name": "m0601",
+   "operator": "ROR",
+   "line": 1059,
+   "function": "json_tokener_parse_ex",
+   "state": "number",
+   "before": "if (*num >= '0' && *num <= '9')",
+   "after": "if (*num >= '0' && *num < '9')"
+  },
+  {
+   "name": "m0719",
+   "operator": "CRP",
+   "line": 1201,
+   "function": "json_tokener_parse_ex",
+   "state": "array",
+   "before": "json_object_array_shrink(current, 0);",
+   "after": "json_object_array_shrink(current, 1);"
+  },
+  {
+   "name": "m0745",
+   "operator": "SDL",
+   "line": 1241,
+   "function": "json_tokener_parse_ex",
+   "state": "array_sep",
+   "before": "json_object_array_shrink(current, 0);",
+   "after": ";"
+  },
+  {
+   "name": "m0935",
+   "operator": "SDL",
+   "line": 1510,
+   "function": "json_tokener_get_parse_end",
+   "state": null,
+   "before": "assert(tok->char_offset >= 0); /* Drop this line when char_offset becomes a size_t */",
+   "after": "; /* Drop this line when char_offset becomes a size_t */"
+  },
+  {
+   "name": "m0950",
+   "operator": "CRP",
+   "line": 1552,
+   "function": "json_tokener_locale_fini",
+   "state": null,
+   "before": "c_numeric_locale = (locale_t)0;",
+   "after": "c_numeric_locale = (locale_t)1;"
+  }
+ ],
+ "candidates": []
+}
