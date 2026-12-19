@@ -54,7 +54,11 @@ that were then unused, and `-Werror=unused-const-variable` rejected it.
 `#ifdef HAVE_USELOCALE`, so a build without `uselocale()` fails. The gate
 builds with one configuration only. Found on self-review, fixed in a later
 commit, and checked by compiling with `HAVE_USELOCALE` and `HAVE_SETLOCALE`
-removed (done for every rewrite after that).
+removed (done for every rewrite after that). The agent rewrite #23 has the
+same problem: its helpers are also inside `#ifdef HAVE_USELOCALE`, and a
+build without `uselocale()` fails (`json_tokener_literal_complete`
+undeclared). Found by Role C in review. #23 was closed unmerged, so it was
+never fixed. The CI check from #57 now catches this.
 
 **Human-directed (#40):** 4 steps proposed, 3 accepted, 1 rejected
 (`json_tokener_close_array()`, "too little value"). One correction during
@@ -119,7 +123,7 @@ Gate: 5 of 8 stopped. A8 passes every check we have.
 
 ## What the gate missed, all together
 
-1. A build configuration the gate does not use (#26, `#ifdef HAVE_USELOCALE`).
+1. A build configuration the gate does not use (#26 and #23, `#ifdef HAVE_USELOCALE`). Since #57, CI also builds without `uselocale`.
 2. A change that fires only on an input the gate never sends (A4, A8). `metrics.py` sees it only on lines of its own.
 3. State kept between calls (A6). Caught by the fuzzer only because the threshold was low.
 
