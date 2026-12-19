@@ -57,6 +57,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # json-c compiles some code only where uselocale() is missing. The gate builds
+  # with it, so a rewrite that puts a helper inside #ifdef HAVE_USELOCALE passes
+  # the gate and breaks those platforms (3 of Role B's first 8 attempts did).
+  portable:
+    name: portable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build json-c without uselocale
+        run: sh ci/build_without_uselocale.sh json-c "$RUNNER_TEMP/no-uselocale"
+
   # Not a required check (ci/protect-main.sh): a short run can miss what a
   # long one finds, so passing says little. A failure is always a real
   # difference: the baseline fuzzed against itself never fails.

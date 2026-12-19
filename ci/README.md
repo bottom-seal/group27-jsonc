@@ -10,6 +10,7 @@ real difference, so treat it as one.
 |---|---|---|
 | `paths` | `ci/check_paths.py`: which files the PR changes | the PR breaks a path rule (below) |
 | `gate` | `oracle/check.py` on the PR's `json-c/json_tokener.c` | the tokener behaves differently from the baseline, crashes, leaks, is much slower, or does not build (see `oracle/README.md`) |
+| `portable` | `ci/build_without_uselocale.sh`: json-c built with `HAVE_USELOCALE` unset, as on a platform without `uselocale()` | the tokener does not compile there, for example a helper defined only inside `#ifdef HAVE_USELOCALE` (3 of Role B's first 8 attempts; the gate cannot see it) |
 | `fuzz` | rewrite PRs only: `fuzz/fuzz.py` for 5 minutes (not a required check) | the fuzzer found an input where the rewrite answers differently, crashes, leaks or hangs; the input is on the run's summary page (see `fuzz/README.md`) |
 
 CI does not run the checker's and the CI's own tests (`oracle/tests`,
