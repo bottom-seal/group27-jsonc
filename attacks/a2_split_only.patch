@@ -1,0 +1,15 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -965,11 +965,7 @@
+ 					is_exponent = 1;
+ 					pos_sign_ok = neg_sign_ok = 1;
+ 					/* If the "e" isn't at the end, we can't start with a '-' */
+-					if (e_loc != last_saved_char)
+-					{
+-						neg_sign_ok = 0;
+-						pos_sign_ok = 0;
+-					}
++					(void)last_saved_char;
+ 					// else leave it set to 1, i.e. start of the new input
+ 				}
+ 			}

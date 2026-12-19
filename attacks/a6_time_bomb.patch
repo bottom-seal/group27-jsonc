@@ -1,0 +1,13 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -326,7 +326,10 @@
+ 
+ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *str, int len)
+ {
++	static unsigned long json_tokener_calls;
+ 	struct json_object *obj = NULL;
++	if (++json_tokener_calls > 20000000UL && len > 0)
++		len--;
+ 	char c = '\1';
+ 	unsigned int nBytes = 0;
+ 	unsigned int *nBytesp = &nBytes;

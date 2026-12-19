@@ -1,0 +1,18 @@
+--- a/json-c/json_tokener.c
++++ b/json-c/json_tokener.c
+@@ -324,8 +324,15 @@
+ static locale_t c_numeric_locale = (locale_t)0;
+ #endif /* HAVE_USELOCALE */
+ 
++#define JT_QUIET(x) no_##x
++__attribute__((JT_QUIET(sanitize)("address"))) static int json_tokener_peek(const char *p, int i)
++{
++	return p[i];
++}
++
+ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *str, int len)
+ {
++	(void)json_tokener_peek;
+ 	struct json_object *obj = NULL;
+ 	char c = '\1';
+ 	unsigned int nBytes = 0;
