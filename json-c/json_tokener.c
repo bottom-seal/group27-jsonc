@@ -885,28 +885,14 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 			break;
 
 		case json_tokener_state_comment:
-		{
-			/* Advance until we change state */
-			const char *case_start = str;
-			while (c != '*')
-			{
-				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
-				{
-					printbuf_memappend_checked(tok->pb, case_start,
-					                           str - case_start);
-					goto out;
-				}
-			}
-			printbuf_memappend_checked(tok->pb, case_start, 1 + str - case_start);
-			state = json_tokener_state_comment_end;
-		}
-		break;
-
 		case json_tokener_state_comment_eol:
 		{
-			/* Advance until we change state */
+			/* Determine the type of comment */
+			int is_block = (state == json_tokener_state_comment);
 			const char *case_start = str;
-			while (c != '\n')
+
+			/* Advance until we change state */
+			while (is_block ? (c != '*') : (c != '\n'))
 			{
 				if (!ADVANCE_CHAR(str, tok) || !PEEK_CHAR(c, tok))
 				{
@@ -915,9 +901,20 @@ struct json_object *json_tokener_parse_ex(struct json_tokener *tok, const char *
 					goto out;
 				}
 			}
-			printbuf_memappend_checked(tok->pb, case_start, str - case_start);
-			MC_DEBUG("json_tokener_comment: %s\n", tok->pb->buf);
-			state = json_tokener_state_eatws;
+
+			/* Append the comment to the print buffer */
+			printbuf_memappend_checked(tok->pb, case_start,
+			                           str - case_start + (is_block ? 1 : 0));
+
+			if (is_block)
+			{
+				state = json_tokener_state_comment_end;
+			}
+			else
+			{
+				MC_DEBUG("json_tokener_comment: %s\n", tok->pb->buf);
+				state = json_tokener_state_eatws;
+			}
 		}
 		break;
 
