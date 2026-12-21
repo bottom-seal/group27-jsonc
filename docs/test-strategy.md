@@ -188,7 +188,7 @@ python3 strategy/check.py --md docs/strategy-coverage.md   # EP/BVA 涵蓋表
 python3 -m pytest strategy/tests mutation/tests            # 本文件用到的工具的測試
 python3 mutation/mutate.py --out .build/mut --sample 450 --seed 27
 python3 mutation/run.py .build/mut --jobs 2 --slowdown 5   # 約 1.5 小時（2 核心）
-python3 mutation/report.py .build/mut --md docs/mutation-results.md
+python3 mutation/report.py .build/mut --md docs/mutation-report.md
 python3 oracle/metrics.py                                  # 覆蓋率
 ```
 

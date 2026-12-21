@@ -10,7 +10,7 @@ what they mean: `docs/mutation-results.md`.
 ```bash
 python3 mutation/mutate.py --out .build/mut --sample 450 --seed 27   # make mutants
 python3 mutation/run.py .build/mut --jobs 2 --slowdown 5               # about 1 hour on 2 cores
-python3 mutation/report.py .build/mut --md docs/mutation-results.md --json .build/mut/summary.json
+python3 mutation/report.py .build/mut --md docs/mutation-report.md --json .build/mut/summary.json
 ```
 
 Needs what `oracle/check.py` needs, plus `strip`. Use about 3 GB of memory per
