@@ -131,15 +131,17 @@ gate 說 PASS，代表重構版和原版在 1,055,109 個答案上都一樣。�
 | #33 | agent | number | `28f54b0` | PASS | 成功 |
 | #36 | SDD | number | `9f3842a` | PASS | 成功 |
 
-8 次嘗試中，AI 共犯了 4 個錯：
+agent 與 SDD 的 8 次嘗試中，AI 共犯了 4 個錯：
 
 - 1 個被 gate 擋下（`-Werror` 建置）。
 - 3 個 gate 看不到：新的 helper 函式被放進 `#ifdef HAVE_USELOCALE` 裡，在沒有 `uselocale` 的平台上編譯失敗。
   **agent 和 SDD 兩種方法都犯了同一個錯**（#23、#26 的前兩次），是在 review #23 時人工發現的。
 
 gate 的答案比對沒有放過任何行為差異（8 個版本的行為都和原版相同）；漏掉的全部是「在別的平台能不能編譯」。
-這指出 gate 下一個值得補的地方：CI 多跑一次不帶 `uselocale` 的建置。#26、#31、#36 合併後的版本也檢查過：
+這個缺口已由 CI 的 `portable` job（#57）補上：不帶 `uselocale` 再建置一次，#23 的版本會被擋下。#26、#31、#36 合併後的版本也檢查過：
 gate PASS（含 `strategy.txt`）、沒有 `uselocale` 時可以建置、差異模糊測試 3 分鐘沒有差異。
+
+Role B 之後又做了人工決策（#40）、人工撰寫（#42、#44、#46、#48）與 5 次盲測 agent，共 16 次誠實重構，以及 8 次刻意攻擊（#38）；完整數據在 `docs/role-b-results.md` 與 `attacks/README.md`。
 
 ## 8. 重現
 
