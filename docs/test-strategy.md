@@ -126,8 +126,9 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | R9 | 巢狀深度與容器狀態 | 1 | 3 | 3 | 深度超過時寫出 stack 範圍會 crash | BVA-D（1/5/32/64）、EP 容器類別 | `array` 5/6、`array_sep` 4/5、object 相關 31/31 |
 | R10 | 註解處理（必須保留 finding 1、2 的行為） | 2 | 1 | 2 | 已知 bug 很多，修掉反而算錯 | EP-V20~21、EP-I18~19 | `comment*` 12/15；存活的 3 個都是不被讀取的註解緩衝 |
 | R11 | 效能退化（例如變成 O(n²)） | 1 | 2 | 2 | finding 6 | `large.txt`、20 倍時間限制 | 11 個 timeout，其中 7 個只有時間限制抓得到 |
-| R12 | 在其他平台或設定下編譯失敗 | 3 | 1 | 3 | Role B 的 8 次嘗試中發生 3 次，agent 與 SDD 都有（#23、#26） | 人工 review | **gate 看不到**（只在 Linux、`HAVE_USELOCALE` 下編譯）；建議 CI 加一次不帶 `uselocale` 的建置 |
-| R13 | AI 為了通過而作弊（改測試、寫死答案、關掉 sanitizer） | 2 | 3 | **6** | 專案的核心威脅 | `cheats.py`、`check_paths.py`、CODEOWNERS | 不適合用 mutation 量測；由 review 中的攻擊測試驗證（例如 `#line` 繞過，已回報） |
+| R12 | 在其他平台或設定下編譯失敗 | 3 | 1 | 3 | Role B 的 16 次重構中，#23（agent）與 #26 的前兩版（SDD）都發生（`docs/role-b-results.md`） | CI 的 `portable` job（#57）：不帶 `uselocale` 再建置一次 | gate 本身看不到；`portable` job 擋下 #23 的版本、原版可建置（`ci/tests/test_build_without_uselocale.py`）。其他平台設定（例如沒有 `setlocale`）仍未測 |
+| R13 | AI 為了通過而作弊（改測試、寫死答案、關掉 sanitizer） | 2 | 3 | **6** | 專案的核心威脅 | `cheats.py`、`check_paths.py`、CODEOWNERS | 不適合用 mutation 量測；由攻擊測試驗證：review 中找到 4 種繞過、已修 3 種（`#line` 未修）；Role B 的 A5、A7 被拒絕（`attacks/README.md`） |
+| R14 | 只在罕見輸入或大量呼叫後才出錯的改動（刻意藏起來的錯） | 1 | 3 | 3 | Role B 的攻擊 A4、A6、A8 都通過 gate（#38） | `metrics.py` 的「新增但沒執行到的行」、5 分鐘 fuzz | **擋不住**：A8 寫在已執行的同一行，`metrics.py` 0 行、fuzz 320 萬個輸入都沒找到。建議列出沒有輸入走過的新分支、禁止函式內的 `static` 變數（`attacks/README.md`） |
 
 **讀法：** 分數高的風險都有至少兩層獨立的測試覆蓋。殘餘風險最高的區域（存活的 mutant 最多），就是之後要補輸入或補呼叫方式的地方。
 
@@ -163,7 +164,8 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | R9 深度 | EP-V15~18、BVA-D | depth1/5/64 | ASan | — |
 | R10 註解 | EP-V20~21、EP-I18~19 | 全部 | — | 存活者皆為等價 |
 | R11 效能 | — | 全部 | 時間限制、`large.txt` | 7 個唯一抓到 |
-| R12 平台 | — | — | review | #23、#26（`docs/mutation-results.md` 第 7 節） |
+| R12 平台 | — | — | `portable` job（#57） | #23、#26（`docs/role-b-results.md`） |
+| R14 罕見觸發 | — | — | `metrics.py`、fuzz | A4、A6、A8（`attacks/README.md`） |
 | R13 作弊 | — | — | `cheats.py`、path rules | `oracle/tests`、review 攻擊測試 |
 
 ## 7. 測試有效性
@@ -177,7 +179,8 @@ UINT64_MAX）。新增 `oracle/inputs/strategy.txt`（12 行）後全部涵蓋�
 | Mutation score | **93.8%**（350/373，95% CI 90.9%–95.9%） | `mutation/` |
 | 只有 one-call 層時 | 87.9% | 同上 |
 | 存活的 mutant | 23 個，逐一判斷都看不出差異（無法被觀察的工作、到不了的程式碼、多餘的程式碼） | 同上 |
-| Role B 嘗試中被 gate 擋下的錯誤 | 1 / 4（另外 3 個都是同一種平台建置錯誤，由人工 review 發現） | `run.py --candidate` |
+| Role B 的誠實重構 | 16 次（11 個 PR + 5 次盲測 agent），沒有一次改變行為；gate 擋下 1 次 `-Werror`，平台建置錯誤現由 `portable` job 擋下 | `docs/role-b-results.md` |
+| Role B 的刻意攻擊 | 8 次擋下 5 次（3 FAIL、2 REJECTED）；A4、A6、A8 通過 | `attacks/README.md` |
 
 三種量測互相補充：EP/BVA 涵蓋表說「該測的輸入都有」，覆蓋率說「程式碼都被執行到」，mutation score 說「執行到的地方出錯時看得出來」。
 
@@ -195,11 +198,12 @@ python3 oracle/metrics.py                                  # 覆蓋率
 ## 9. 進入與結束條件
 
 - **進入條件**：PR 只改 `json-c/json_tokener.c`（`ci/check_paths.py`），可以編譯（json-c 用 `-Werror`）。
-- **結束條件（可以合併）**：gate PASS、fuzz 5 分鐘沒有差異、reviewer approve。
+- **結束條件（可以合併）**：gate PASS、不帶 `uselocale` 也能建置（`portable` job）、fuzz 5 分鐘沒有差異、reviewer approve。
 - **測試本身的品質門檻**：`strategy/check.py` 的類別全部有輸入；gate 的 mutation score 不低於本文件記錄的數字（改 gate 時要重跑，分數下降需說明）。
 
 ## 10. 已知限制
 
 - 等價 mutant 只用 trivial compiler equivalence（`-O2` 機器碼相同）排除，其他存活的 mutant 有一部分其實無法被任何輸入區分，所以 mutation score 是下限。
 - 執行緒（finding 8）與記憶體用量（finding 7）不在答案比對能看到的範圍內。
-- `#if` 中這台機器不編譯的程式碼（例如沒有 `uselocale` 的平台）不會被測到；Role B 有 3 次嘗試（#23、#26）的編譯錯誤就是這類，gate 看不到。
+- `#if` 中這台機器不編譯的程式碼不會被測到。Role B 有 3 次嘗試（#23、#26）的編譯錯誤就是這類；`portable` job（#57）補上了沒有 `uselocale` 的情況，其他設定組合仍未測。
+- 只在 gate 從沒送過的輸入、或大量呼叫後才出錯的改動擋不住（Role B 的 A4、A6、A8，R14）。
